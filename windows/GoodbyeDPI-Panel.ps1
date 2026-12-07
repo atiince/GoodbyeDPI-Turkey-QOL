@@ -13,6 +13,9 @@
     bu yüzden bilgisayar yeniden başlatıldığında da aynı ayarlarla çalışmaya devam eder.
 
     NOT: Bu dosya Türkçe karakterler içerdiği için UTF-8 (BOM'lu) olarak kaydedilmelidir.
+
+    GoodbyeDPI Türkiye QOL - https://github.com/atiince/GoodbyeDPI-Turkey-QOL
+    Bu dosya, projenin geri kalanı gibi Apache License 2.0 ile lisanslanmıştır (bkz. LICENSE).
 #>
 
 $ErrorActionPreference = 'Stop'

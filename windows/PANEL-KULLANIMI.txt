@@ -1,0 +1,32 @@
+﻿GoodbyeDPI Türkiye QOL - Panel Kullanımı
+========================================
+
+KURULUM
+1. Bu klasörü kalıcı olarak duracağı bir yere koyun (ör. C:\GoodbyeDPI).
+   İndirilenler klasöründe veya masaüstünde bırakmayın; klasör silinir ya da
+   taşınırsa servis çalışmaz.
+2. "GoodbyeDPI-Panel.cmd" dosyasına çift tıklayın.
+3. Windows yönetici izni sorduğunda "Evet" deyin.
+4. Masaüstünüze "GoodbyeDPI Paneli" kısayolu eklenir. Bundan sonra paneli
+   bu kısayoldan açın.
+
+MODLAR
+- Standart      : DPI atlatma bütün sitelere uygulanır.
+- Güvenli Liste : DPI atlatma yalnızca listedeki sitelere uygulanır.
+                  Listeyi "Güvenli Listeyi Yönet" düğmesiyle düzenleyin.
+- Kapat         : DPI atlatma durur, bilgisayar açılışında da başlamaz.
+
+Seçtiğiniz mod kalıcıdır: bilgisayar yeniden başlayınca aynı modla çalışır.
+
+HANGİ YÖNTEM?
+"Strateji Testi" bölümünde "Testi Başlat" düğmesine basın. Panel bütün
+yöntemleri dener ve sizde çalışanları gösterir.
+
+KALDIRMA
+Panelin altındaki "Tamamen Kaldır" düğmesine basın, sonra bu klasörü silin.
+
+Ayrıntılı kılavuz:
+https://github.com/atiince/GoodbyeDPI-Turkey-QOL#goodbyedpi-türkiye-qol--grafik-arayüzlü-kullanım
+
+Panel dışındaki .cmd dosyaları orijinal projeyle aynıdır, isteyen onları da
+kullanmaya devam edebilir (bkz. "README-BEN OKU.txt").

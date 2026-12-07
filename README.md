@@ -114,6 +114,33 @@ Pencerenin altındaki **Tamamen Kaldır** düğmesi GoodbyeDPI servisini ve WinD
 
 Panel dışındaki her şey (`.cmd` dosyaları, aşağıdaki orijinal açıklamalar) orijinal projeyle aynıdır ve isteyenler için kullanılmaya devam edebilir.
 
+## 4. Bu fork'taki değişiklikler ve lisans
+
+Bu depo [cagritaskn/GoodbyeDPI-Turkey](https://github.com/cagritaskn/GoodbyeDPI-Turkey) projesinden (o da [ValdikSS/GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) projesinden) türetilmiştir. Orijinal projenin [Apache License 2.0](LICENSE) lisansı aynen geçerlidir.
+
+**Bu fork'ta eklenen dosyalar:**
+- `windows/GoodbyeDPI-Panel.ps1`, `windows/GoodbyeDPI-Panel.cmd`: grafik kontrol paneli
+- `windows/PANEL-KULLANIMI.txt`: sürüm paketindeki kısa kullanım notu
+- `windows/KAYNAK-KODLARI.txt`: sürüm paketindeki programların lisansları ve kaynak kod adresleri
+- `windows/panel.png`: bu sayfadaki ekran görüntüsü
+
+**Bu fork'ta değiştirilen dosyalar:**
+- `README.md`: bu "QOL" bölümü ve en baştaki fork notu eklendi; orijinal metin aşağıda değiştirilmeden duruyor
+- `.gitignore`: sürüm dosyalarının ve kişisel panel ayarlarının depoya girmemesi için satırlar eklendi
+- `.editorconfig`: `.ps1` ve `.cmd` dosyaları için karakter kodlaması ve satır sonu ayarları eklendi
+
+Değişikliklerin tamamı depo geçmişinde (commit'lerde) görülebilir. GoodbyeDPI'ın kaynak kodu (`src/`) ve orijinal `.cmd` dosyaları değiştirilmemiştir.
+
+**Sürüm paketindeki üçüncü taraf bileşenler:**
+
+| Bileşen | Lisans | Not |
+|---|---|---|
+| GoodbyeDPI (`goodbyedpi.exe`) | Apache License 2.0 | Orijinal 0.2.3rc3 sürümündeki dosya, değiştirilmeden |
+| WinDivert 2.2.0 (`WinDivert.dll`, `WinDivert32.sys`, `WinDivert64.sys`) | GNU LGPL v3 | Değiştirilmeden dağıtılır. Kaynak kodu: [basil00/WinDivert v2.2.0](https://github.com/basil00/WinDivert/tree/v2.2.0) |
+| uthash, getline | BSD | `goodbyedpi.exe` içinde |
+
+Lisans metinlerinin tamamı sürüm paketindeki `licenses` klasöründe, kaynak kod adresleri `KAYNAK-KODLARI.txt` dosyasındadır.
+
 ---
 
 ## Özet​

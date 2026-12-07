@@ -1,0 +1,47 @@
+﻿KAYNAK KODLARI VE LİSANSLAR / SOURCE CODE AND LICENSES
+=====================================================
+
+Bu paket aşağıdaki açık kaynak bileşenleri içerir. Lisans metinlerinin
+tamamı "licenses" klasöründedir.
+This package contains the open source components below. Full license
+texts are in the "licenses" folder.
+
+
+1) GoodbyeDPI Türkiye QOL paneli
+   Dosyalar : GoodbyeDPI-Panel.ps1, GoodbyeDPI-Panel.cmd
+   Lisans   : Apache License 2.0 (licenses/LICENSE-goodbyedpi.txt)
+   Kaynak   : https://github.com/atiince/GoodbyeDPI-Turkey-QOL
+
+
+2) GoodbyeDPI (Türkiye sürümü 0.2.3rc3)
+   Dosyalar : x86/goodbyedpi.exe, x86_64/goodbyedpi.exe
+   Lisans   : Apache License 2.0 (licenses/LICENSE-goodbyedpi.txt)
+   Durum    : Orijinal sürüm dosyaları, değiştirilmeden dağıtılır.
+              Distributed unmodified from the original release.
+   Kaynak   : https://github.com/cagritaskn/GoodbyeDPI-Turkey/tree/release-0.2.3rc3-turkey
+              https://github.com/atiince/GoodbyeDPI-Turkey-QOL (src klasörü)
+   Orijinal : https://github.com/ValdikSS/GoodbyeDPI
+
+   goodbyedpi.exe şu kütüphaneleri içerir / includes:
+   - uthash   : BSD lisansı (licenses/LICENSE-uthash.txt)
+                https://github.com/troydhanson/uthash
+   - getline  : BSD lisansı, The NetBSD Foundation (licenses/LICENSE-getline.txt)
+
+
+3) WinDivert 2.2.0
+   Dosyalar : x86/WinDivert.dll, x86/WinDivert32.sys, x86/WinDivert64.sys,
+              x86_64/WinDivert.dll, x86_64/WinDivert64.sys
+   Lisans   : GNU Lesser General Public License v3
+              (licenses/LICENSE-windivert.txt; GNU GPL v3 metni de aynı dosyadadır)
+   Durum    : Değiştirilmeden dağıtılır.
+              Distributed unmodified.
+   Kaynak   : https://github.com/basil00/WinDivert/tree/v2.2.0
+              https://github.com/basil00/WinDivert/releases/tag/v2.2.0
+              https://reqrypt.org/windivert.html
+   Geliştirici / Author: basil00 (https://github.com/basil00)
+
+
+Bu yazılımlar "OLDUĞU GİBİ", hiçbir garanti olmaksızın sunulur; ayrıntılar
+için ilgili lisans metinlerine bakın.
+This software is provided "AS IS", without warranty of any kind; see the
+respective license texts for details.
