@@ -2,6 +2,8 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-lightgrey.svg)](#)
 [![Downloads](https://img.shields.io/github/downloads/cagritaskn/GoodbyeDPI-Turkey/total.svg)](https://github.com/cagritaskn/GoodbyeDPI-Turkey/releases/)
 
+> **Bu bir QOL fork'udur:** GoodbyeDPI'ı grafik bir panelden yönetmek için **[kurulum ve kullanım kılavuzuna](#goodbyedpi-türkiye-qol--grafik-arayüzlü-kullanım)** bakın, hazır paketi **[Releases](https://github.com/atiince/GoodbyeDPI-Turkey-QOL/releases/latest)** sayfasından indirin.
+
 > **macOS desteği:** Bu fork artık macOS'ta da çalışır (Intel ve Apple Silicon).
 > Hızlı başlangıç için **[`macOS Kullanıcıları İçin`](https://github.com/cagritaskn/GoodbyeDPI-Turkey#macos-kullan%C4%B1c%C4%B1lar%C4%B1-i%CC%87%C3%A7in)** başlığını ziyaret edebilirsiniz.
 
@@ -19,25 +21,100 @@
 > Kaspersky isimli antivirüs yazılımı Rus hükümetiyle olan anlaşmasından dolayı GoodbyeDPI'ın çalışmasına engel olmaktadır. Kaspersky isimli yazılımı kullanıyorsanız, kullandıysanız veya devre dışı halde bile olsa bilgisayarınızda bulunuyorsa lütfen tamamen kaldırın. Bunu yapmadığınız taktirde GoodbyeDPI çok yüksek ihtimalle çalışmayacaktır. Kaspersky yerine alternatif antivirüs yazılımları tercih edebilir ya da Windows Defender kullanabilirsiniz. (Windows Defender 2025 yılı itibariyle kötü amaçlı yazılım ve siteleri engellemekte son derece yeterlidir.)
 Kaspersky'i GoodbyeDPI ZIP dosyasının indirme işlemi sırasında devre dışı bırakmanız, indirdikten sonra dışlamalara eklemeniz veya devre dışı bırakmanız sorunu çözmeyecektir. GoodbyeDPI'ı doğru şekilde kullanabilmek için Kaspersky isimli antivirüs yazılımından bir şekilde kurtulmalısınız.
 
-## GoodbyeDPI Paneli (grafik arayüz)
+# GoodbyeDPI Türkiye QOL — Grafik Arayüzlü Kullanım
 
-Bu fork, `.cmd` dosyalarıyla uğraşmadan kullanmak için bir kontrol paneli ekler: [`windows/GoodbyeDPI-Panel.ps1`](windows/GoodbyeDPI-Panel.ps1).
+Bu depo, [cagritaskn/GoodbyeDPI-Turkey](https://github.com/cagritaskn/GoodbyeDPI-Turkey) projesinin **QOL (kullanım kolaylığı)** fork'udur. GoodbyeDPI'ın kendisi değişmedi; üzerine, `.cmd` dosyalarıyla uğraşmadan her şeyi tek pencereden yönetebileceğiniz bir **kontrol paneli** eklendi.
 
-**İlk kurulum:** GoodbyeDPI release ZIP'ini bir klasöre çıkarın, ardından bu depodaki `windows/GoodbyeDPI-Panel.ps1` ve `windows/GoodbyeDPI-Panel.cmd` dosyalarını aynı klasöre (`x86` ve `x86_64` klasörlerinin yanına) kopyalayın ve `GoodbyeDPI-Panel.cmd` dosyasına çift tıklayın. Masaüstüne **GoodbyeDPI Paneli** kısayolu oluşturulur; bundan sonra paneli bu kısayoldan açabilirsiniz (yönetici izni istenir).
+**Bu fork'ta neler var:**
+- Masaüstü kısayolundan açılan Türkçe bir panel
+- **Standart** (tüm siteler) ve **Güvenli Liste** (sadece seçtiğiniz siteler) modları
+- Tek tıkla **Kapat** ve gerektiğinde **Tamamen Kaldır**
+- İnternet sağlayıcınıza göre yöntem seçimi; seçimleriniz kaydedilir
+- Hangi yöntemin sizde çalıştığını bulan **Strateji Testi**
+- Bilgisayar yeniden başladığında son seçtiğiniz modla otomatik çalışma
 
-| Seçenek | Ne yapar |
-|---|---|
-| **Standart** | DPI atlatmayı tüm sitelere uygular. |
-| **Güvenli Liste** | DPI atlatmayı yalnızca listedeki adreslere ve alt alan adlarına uygular (`--blacklist`). Listeyi **Güvenli Listeyi Yönet** düğmesiyle düzenlersiniz. |
-| **Kapat** | Servisi silmeden durdurur ve "Elle" başlatmaya alır; bilgisayar açılışında başlamaz. Tekrar bir mod seçildiğinde aynı servis güncellenip başlatılır. |
-| **Tamamen Kaldır** | Servisi ve WinDivert sürücüsünü bilgisayardan siler (`service_remove.cmd` ile aynı). Ayarlar ve liste korunur. |
-| **İnternet sağlayıcı / Yöntem** | Her sağlayıcı için seçtiğiniz yöntem ayrı saklanır. Yöntemler, depodaki `.cmd` dosyalarıyla aynı parametreleri kullanır. |
-| **Strateji Testi** | Engelli bir adresi (varsayılan: discord.com) her yöntemle dener, çalışanları ve en hızlısını gösterir. |
+## 1. Kurulum
 
-Seçilen mod, otomatik başlayan `GoodbyeDPI` Windows servisi olarak kurulur; bilgisayar yeniden başlatıldığında aynı ayarlarla çalışmaya devam eder. Ayarlar `windows/ayarlar.json`, liste `windows/guvenli_liste.txt` dosyasında tutulur.
+1. **[Releases (Sürümler)](https://github.com/atiince/GoodbyeDPI-Turkey-QOL/releases/latest)** sayfasından `GoodbyeDPI-Turkey-QOL-....zip` dosyasını indirin.
+2. ZIP'i **kalıcı olarak duracağı** bir klasöre çıkarın, örneğin `C:\GoodbyeDPI`.
+   İndirilenler klasöründe ya da masaüstünde bırakmayın: servis bu klasördeki dosyaları kullanır, klasör silinirse veya taşınırsa çalışmaz.
+3. Klasördeki **`GoodbyeDPI-Panel.cmd`** dosyasına çift tıklayın.
+4. Windows **"Bu uygulamanın cihazınızda değişiklik yapmasına izin vermek istiyor musunuz?"** diye sorduğunda **Evet** deyin. Panel, Windows servisi kurabilmek için yönetici izni ister.
+5. Masaüstünüze **GoodbyeDPI Paneli** kısayolu eklenir. Bundan sonra paneli hep bu kısayoldan açabilirsiniz.
+
+> [!TIP]
+> Daha önce bu projenin `.cmd` dosyalarıyla bir GoodbyeDPI servisi kurduysanız önce kaldırmanıza gerek yok. Panel açılınca "Başka bir yerden kurulmuş GoodbyeDPI servisi var" der; bir mod seçtiğinizde aynı servis panelin ayarlarına göre güncellenir.
+
+## 2. Paneli kullanma
+
+![GoodbyeDPI Türkiye Paneli](windows/panel.png)
+
+Pencerenin üstündeki **Durum** satırı her zaman şu anki durumu gösterir: **ÇALIŞIYOR** (yeşil), **KAPALI** (gri) ya da bir sorun varsa kırmızı uyarı. O an etkin olan mod düğmesi yeşil renkle işaretlenir.
+
+### Çalışma modları
+
+| Düğme | Ne yapar | Ne zaman kullanılır |
+|---|---|---|
+| **Standart** | DPI atlatmayı **bütün sitelere** uygular. | En basit seçenek. Hangi sitelerin engelli olduğunu düşünmek istemiyorsanız. |
+| **Güvenli Liste** | DPI atlatmayı **yalnızca listedeki sitelere** (ve alt alan adlarına) uygular; diğer sitelere dokunmaz. | Banka, oyun gibi diğer sitelerin hiç etkilenmemesini istiyorsanız. |
+| **Kapat** | DPI atlatmayı durdurur. Bilgisayar açılışında da başlamaz. | Geçici olarak kapatmak istediğinizde. Tekrar açmak için bir mod seçmeniz yeterli. |
+
+Seçtiğiniz mod **kalıcıdır**: bilgisayarı yeniden başlattığınızda paneli açmanıza gerek kalmadan aynı modla çalışmaya devam eder.
+
+### Güvenli listeyi düzenleme
+
+1. **Güvenli Listeyi Yönet** düğmesine tıklayın.
+2. Her satıra bir adres yazın, örneğin `discord.com`. Tarayıcıdan kopyaladığınız `https://www.ornek.com/sayfa` gibi tam adresleri de yapıştırabilirsiniz; panel bunları otomatik olarak `ornek.com` haline getirir.
+3. `discord.com` yazmanız `cdn.discord.com`, `www.discord.com` gibi tüm alt adresleri de kapsar.
+4. **Discord varsayılanları ekle** düğmesi Discord'un çalışması için gereken adresleri listeye ekler.
+5. **Kaydet**'e basın. Güvenli Liste modu açıksa yeni liste hemen uygulanır.
+
+### İnternet sağlayıcı ve yöntem
+
+- **İnternet sağlayıcı** listesinden kendi sağlayıcınızı seçin.
+- **Yöntem** listesi, bu projedeki `.cmd` dosyalarının kullandığı yöntemlerin aynısıdır (Varsayılan ve Alternatif 1–6).
+- Her sağlayıcı için seçtiğiniz yöntem ayrı kaydedilir. Örneğin evde ve işte farklı sağlayıcı kullanıyorsanız, sağlayıcıyı değiştirmeniz yeterli olur.
+- Servis çalışırken yöntemi değiştirirseniz yeni yöntem hemen uygulanır. Servis kapalıysa bir sonraki mod seçiminizde uygulanır.
+- Kırmızı **"Bu yöntem DNS yönlendirmesi yapmaz"** uyarısını görürseniz o yöntem için Windows ağ ayarlarından DNS sunucunuzu değiştirmeniz gerekir (örneğin Yandex `77.88.8.8` veya Cloudflare `1.1.1.1`). Uyarı yoksa DNS ayarına dokunmanıza gerek yoktur.
+
+### Strateji Testi: hangi yöntem sizde çalışıyor?
+
+Hangi yöntemi seçeceğinizi bilmiyorsanız:
+
+1. **Test adresi** kutusuna engelli bir sitenin adresini yazın (varsayılan: `https://discord.com`). Adres `https://` ile başlamalı.
+2. **Testi Başlat**'a basın ve onaylayın.
+3. Panel önce siteyi DPI atlatma **olmadan** dener, sonra her yöntemi tek tek dener ve sonuçları kutuda gösterir. Test 1–2 dakika sürebilir.
+4. Sonunda en hızlı çalışan yöntemi seçmek isteyip istemediğinizi sorar. **Evet** derseniz o yöntem seçili sağlayıcınız için kaydedilir.
 
 > [!NOTE]
-> Güvenli Liste modunda da DNS yönlendirmesi (Yandex DNS) tüm trafik için geçerlidir; liste yalnızca DPI atlatmanın hangi sitelere uygulanacağını belirler. Klasörü taşırsanız paneli açıp modu yeniden seçin.
+> Test sırasında GoodbyeDPI servisi kısa süreliğine durdurulur, test bitince eski haline döner. Sonuçlar ağın o anki durumuna göre küçük farklılıklar gösterebilir. Emin olmak için testi birkaç kez tekrarlayabilirsiniz. Site atlatma olmadan da açılıyorsa test anlamlı sonuç veremez; panel bunu size söyler.
+
+### Tamamen kaldırma
+
+Pencerenin altındaki **Tamamen Kaldır** düğmesi GoodbyeDPI servisini ve WinDivert sürücüsünü bilgisayardan siler. Bu, projedeki `service_remove.cmd` dosyasıyla aynı işi yapar. Ayarlarınız ve güvenli listeniz silinmez; tekrar bir mod seçtiğinizde servis yeniden kurulur. GoodbyeDPI'ı bilgisayarınızdan tamamen kaldırmak istiyorsanız önce bu düğmeye basın, sonra klasörü silin.
+
+### Diğer
+
+- **Masaüstü kısayolunu yeniden oluştur:** Kısayolu yanlışlıkla sildiyseniz geri getirir.
+- **Klasörü taşıdıysanız** paneli yeni konumdaki `GoodbyeDPI-Panel.cmd` ile açın, kısayolu yeniden oluşturun ve modu yeniden seçin.
+- Ayarlar `ayarlar.json`, güvenli liste `guvenli_liste.txt` dosyasında, panelle aynı klasörde tutulur.
+
+## 3. Sık karşılaşılan durumlar
+
+| Durum | Çözüm |
+|---|---|
+| Panel açılmıyor | `GoodbyeDPI-Panel.cmd` dosyasına çift tıklayın ve yönetici izni sorusuna **Evet** deyin. |
+| "goodbyedpi.exe bulunamadı" uyarısı | ZIP'in tamamını çıkardığınızdan emin olun; `x86` ve `x86_64` klasörleri panelle aynı klasörde olmalı. |
+| "Servis çalıştırılamadı" uyarısı | Antivirüs WinDivert sürücüsünü engelliyor olabilir (özellikle Kaspersky, yukarıdaki nota bakın). Klasörü antivirüsün dışlamalarına ekleyin. |
+| Durum "ÇALIŞIYOR" ama site açılmıyor | **Strateji Testi** ile sizde çalışan yöntemi bulun. Güvenli Liste modundaysanız sitenin listede olduğundan emin olun. |
+| Durum kırmızı "DURMUŞ" | Modu yeniden seçin. Sorun devam ederse Strateji Testi ile başka bir yöntem deneyin. |
+
+> [!NOTE]
+> Güvenli Liste modunda DNS yönlendirmesi (Yandex DNS) yine **tüm** trafik için geçerlidir. Liste yalnızca DPI atlatmanın hangi sitelere uygulanacağını belirler.
+
+Panel dışındaki her şey (`.cmd` dosyaları, aşağıdaki orijinal açıklamalar) orijinal projeyle aynıdır ve isteyenler için kullanılmaya devam edebilir.
+
+---
 
 ## Özet​
 
