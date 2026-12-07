@@ -1,6 +1,13 @@
 *.o
 *.exe
 
+# Windows paneli: release ZIP'inden çıkarılan ikili dosyalar ve kişisel ayarlar
+windows/x86/
+windows/x86_64/
+windows/licenses/
+windows/ayarlar.json
+windows/guvenli_liste.txt
+
 # macOS build outputs
 macos/bin/
 macos/third_party/byedpi/

@@ -19,6 +19,26 @@
 > Kaspersky isimli antivirüs yazılımı Rus hükümetiyle olan anlaşmasından dolayı GoodbyeDPI'ın çalışmasına engel olmaktadır. Kaspersky isimli yazılımı kullanıyorsanız, kullandıysanız veya devre dışı halde bile olsa bilgisayarınızda bulunuyorsa lütfen tamamen kaldırın. Bunu yapmadığınız taktirde GoodbyeDPI çok yüksek ihtimalle çalışmayacaktır. Kaspersky yerine alternatif antivirüs yazılımları tercih edebilir ya da Windows Defender kullanabilirsiniz. (Windows Defender 2025 yılı itibariyle kötü amaçlı yazılım ve siteleri engellemekte son derece yeterlidir.)
 Kaspersky'i GoodbyeDPI ZIP dosyasının indirme işlemi sırasında devre dışı bırakmanız, indirdikten sonra dışlamalara eklemeniz veya devre dışı bırakmanız sorunu çözmeyecektir. GoodbyeDPI'ı doğru şekilde kullanabilmek için Kaspersky isimli antivirüs yazılımından bir şekilde kurtulmalısınız.
 
+## GoodbyeDPI Paneli (grafik arayüz)
+
+Bu fork, `.cmd` dosyalarıyla uğraşmadan kullanmak için bir kontrol paneli ekler: [`windows/GoodbyeDPI-Panel.ps1`](windows/GoodbyeDPI-Panel.ps1).
+
+**İlk kurulum:** GoodbyeDPI release ZIP'ini bir klasöre çıkarın, ardından bu depodaki `windows/GoodbyeDPI-Panel.ps1` ve `windows/GoodbyeDPI-Panel.cmd` dosyalarını aynı klasöre (`x86` ve `x86_64` klasörlerinin yanına) kopyalayın ve `GoodbyeDPI-Panel.cmd` dosyasına çift tıklayın. Masaüstüne **GoodbyeDPI Paneli** kısayolu oluşturulur; bundan sonra paneli bu kısayoldan açabilirsiniz (yönetici izni istenir).
+
+| Seçenek | Ne yapar |
+|---|---|
+| **Standart** | DPI atlatmayı tüm sitelere uygular. |
+| **Güvenli Liste** | DPI atlatmayı yalnızca listedeki adreslere ve alt alan adlarına uygular (`--blacklist`). Listeyi **Güvenli Listeyi Yönet** düğmesiyle düzenlersiniz. |
+| **Kapat** | Servisi silmeden durdurur ve "Elle" başlatmaya alır; bilgisayar açılışında başlamaz. Tekrar bir mod seçildiğinde aynı servis güncellenip başlatılır. |
+| **Tamamen Kaldır** | Servisi ve WinDivert sürücüsünü bilgisayardan siler (`service_remove.cmd` ile aynı). Ayarlar ve liste korunur. |
+| **İnternet sağlayıcı / Yöntem** | Her sağlayıcı için seçtiğiniz yöntem ayrı saklanır. Yöntemler, depodaki `.cmd` dosyalarıyla aynı parametreleri kullanır. |
+| **Strateji Testi** | Engelli bir adresi (varsayılan: discord.com) her yöntemle dener, çalışanları ve en hızlısını gösterir. |
+
+Seçilen mod, otomatik başlayan `GoodbyeDPI` Windows servisi olarak kurulur; bilgisayar yeniden başlatıldığında aynı ayarlarla çalışmaya devam eder. Ayarlar `windows/ayarlar.json`, liste `windows/guvenli_liste.txt` dosyasında tutulur.
+
+> [!NOTE]
+> Güvenli Liste modunda da DNS yönlendirmesi (Yandex DNS) tüm trafik için geçerlidir; liste yalnızca DPI atlatmanın hangi sitelere uygulanacağını belirler. Klasörü taşırsanız paneli açıp modu yeniden seçin.
+
 ## Özet​
 
 Bu proje Discord ve diğer engelli site ve uygulamalara VPN'siz ve internet hızında yavaşlama olmadan girmek için GoodbyeDPI'ın düzenlenmiş bir versiyonudur.

@@ -6,3 +6,11 @@ indent_style = space
 indent_size = 4
 insert_final_newline = true
 end_of_line = lf
+
+# Windows PowerShell 5.1, BOM'suz dosyalardaki Türkçe karakterleri bozar.
+[*.ps1]
+charset = utf-8-bom
+end_of_line = crlf
+
+[*.cmd]
+end_of_line = crlf
