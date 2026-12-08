@@ -22,6 +22,15 @@ HANGİ YÖNTEM?
 "Strateji Testi" bölümünde "Testi Başlat" düğmesine basın. Panel bütün
 yöntemleri dener ve sizde çalışanları gösterir.
 
+DNS
+"DNS" listesinden alan adlarını çözecek sunucuyu seçin. Siteler geç
+açılıyorsa (strateji testinde süreler yüksekse) farklı bir DNS deneyin.
+- Yandex / Quad9          : GoodbyeDPI yönlendirir, Windows ayarlarına
+                             dokunulmaz.
+- Cloudflare / Google      : Windows 11'in şifreli DNS'i kullanılır. Windows
+                             ağ ayarı değiştirilir; "Kapat" veya "Tamamen
+                             Kaldır" önceki ayarı geri yükler.
+
 KALDIRMA
 Panelin altındaki "Tamamen Kaldır" düğmesine basın, sonra bu klasörü silin.
 

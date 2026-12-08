@@ -71,17 +71,40 @@ Add-Type -AssemblyName System.Net.Http
 # ---------------------------------------------------------------------------
 # Yöntemler (orijinal depodaki .cmd dosyalarıyla birebir aynı parametreler)
 # ---------------------------------------------------------------------------
-$YandexDns = '--dns-addr 77.88.8.8 --dns-port 1253 --dnsv6-addr 2a02:6b8::feed:0ff --dnsv6-port 1253'
+# Args: DNS parametreleri hariç. Dns = $true olan yöntemlere seçilen DNS'in yönlendirme parametreleri eklenir
+# (orijinal .cmd dosyalarında bunlar Yandex DNS'e yönlendirir).
 $Methods = [ordered]@{
-    'varsayilan' = @{ Name = 'Varsayılan (-5, TTL 5, Yandex DNS)';           Args = "-5 --set-ttl 5 $YandexDns"; Dns = $true  }
-    'alt1'       = @{ Name = 'Alternatif 1 (TTL 3)';                          Args = '--set-ttl 3';               Dns = $false }
-    'alt2'       = @{ Name = 'Alternatif 2 (-5)';                             Args = '-5';                        Dns = $false }
-    'alt3'       = @{ Name = 'Alternatif 3 (TTL 3, Yandex DNS)';              Args = "--set-ttl 3 $YandexDns";    Dns = $true  }
-    'alt4'       = @{ Name = 'Alternatif 4 (-5, Yandex DNS)';                 Args = "-5 $YandexDns";             Dns = $true  }
-    'alt5'       = @{ Name = 'Alternatif 5 (-9, Yandex DNS)';                 Args = "-9 $YandexDns";             Dns = $true  }
-    'alt6'       = @{ Name = 'Alternatif 6 (-9)';                             Args = '-9';                        Dns = $false }
+    'varsayilan' = @{ Name = 'Varsayılan (-5, TTL 5, DNS yönlendirmeli)';    Args = '-5 --set-ttl 5'; Dns = $true  }
+    'alt1'       = @{ Name = 'Alternatif 1 (TTL 3)';                          Args = '--set-ttl 3';    Dns = $false }
+    'alt2'       = @{ Name = 'Alternatif 2 (-5)';                             Args = '-5';             Dns = $false }
+    'alt3'       = @{ Name = 'Alternatif 3 (TTL 3, DNS yönlendirmeli)';       Args = '--set-ttl 3';    Dns = $true  }
+    'alt4'       = @{ Name = 'Alternatif 4 (-5, DNS yönlendirmeli)';          Args = '-5';             Dns = $true  }
+    'alt5'       = @{ Name = 'Alternatif 5 (-9, DNS yönlendirmeli)';          Args = '-9';             Dns = $true  }
+    'alt6'       = @{ Name = 'Alternatif 6 (-9)';                             Args = '-9';             Dns = $false }
 }
 $MethodKeys = @($Methods.Keys)
+
+# DNS seçenekleri.
+#  - Doh = $false: GoodbyeDPI, 53. porta giden DNS sorgularını bu sunucunun standart dışı portuna yönlendirir.
+#    Sağlayıcılar 53. porttaki (ve bazı bilinen alternatif portlardaki, ör. 5353) sorgulara müdahale ettiği için
+#    yalnızca engelli alan adlarını doğru çözdüğü (Türk Telekom, IPv4) denenmiş sunucu/port çiftleri burada.
+#    goodbyedpi --dns-port'taki TÜM UDP trafiğini yakaladığı için 443 gibi yaygın portlar (QUIC) kullanılmamalı.
+#  - Doh = $true : Windows 11'in yerleşik şifreli DNS'i (DNS over HTTPS) kullanılır; ağ bağdaştırıcılarının
+#    DNS ayarı değiştirilir, Kapat / Tamamen Kaldır ile eski haline getirilir.
+$DnsOptions = [ordered]@{
+    'yandex'     = @{ Name = 'Yandex (77.88.8.8, port 1253)';               Short = 'Yandex';     Doh = $false
+                      Args = '--dns-addr 77.88.8.8 --dns-port 1253 --dnsv6-addr 2a02:6b8::feed:0ff --dnsv6-port 1253' }
+    'quad9'      = @{ Name = 'Quad9 (9.9.9.9, port 9953)';                  Short = 'Quad9';      Doh = $false
+                      Args = '--dns-addr 9.9.9.9 --dns-port 9953 --dnsv6-addr 2620:fe::fe --dnsv6-port 9953' }
+    'cloudflare' = @{ Name = 'Cloudflare 1.1.1.1 (şifreli, Windows 11)';    Short = 'Cloudflare'; Doh = $true
+                      Servers = @('1.1.1.1', '1.0.0.1', '2606:4700:4700::1111', '2606:4700:4700::1001')
+                      Template = 'https://cloudflare-dns.com/dns-query' }
+    'google'     = @{ Name = 'Google 8.8.8.8 (şifreli, Windows 11)';        Short = 'Google';     Doh = $true
+                      Servers = @('8.8.8.8', '8.8.4.4', '2001:4860:4860::8888', '2001:4860:4860::8844')
+                      Template = 'https://dns.google/dns-query' }
+}
+$DnsKeys = @($DnsOptions.Keys)
+$DnsArgPattern = '--dns(v6)?-(addr|port)\s+\S+'
 $Isps = @('Türk Telekom', 'Superonline', 'Vodafone', 'TurkNet', 'Millenicom', 'Diğer')
 
 $DefaultList = @(
@@ -93,13 +116,16 @@ $DefaultList = @(
 # Ayarlar
 # ---------------------------------------------------------------------------
 function Get-Settings {
-    $s = @{ Isp = $Isps[0]; Mode = 'kapali'; TestUrl = 'https://discord.com'; Methods = @{} }
+    $s = @{ Isp = $Isps[0]; Mode = 'kapali'; TestUrl = 'https://discord.com'; Methods = @{}; Dns = 'yandex' }
     if (Test-Path -LiteralPath $SettingsPath) {
         try {
             $j = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($j.Isp -and ($Isps -contains $j.Isp))               { $s.Isp = $j.Isp }
             if ($j.Mode -in @('standart', 'liste', 'kapali'))        { $s.Mode = $j.Mode }
             if ($j.TestUrl)                                          { $s.TestUrl = [string]$j.TestUrl }
+            if ($j.Dns -and $DnsOptions.Contains([string]$j.Dns))   { $s.Dns = [string]$j.Dns }
+            # Şifreli DNS açılmadan önceki özgün ağ ayarları (geri yükleme için).
+            if ($j.DnsBackup)                                        { $s.DnsBackup = @($j.DnsBackup) }
             if ($j.Methods) {
                 foreach ($p in $j.Methods.PSObject.Properties) {
                     if ($Methods.Contains([string]$p.Value)) { $s.Methods[$p.Name] = [string]$p.Value }
@@ -118,6 +144,19 @@ function Get-MethodKey {
     $k = $Settings.Methods[$Settings.Isp]
     if ($k -and $Methods.Contains($k)) { return $k }
     return 'varsayilan'
+}
+
+function Get-DnsKey {
+    if ($DnsOptions.Contains([string]$Settings.Dns)) { return [string]$Settings.Dns }
+    return 'yandex'
+}
+
+# Yöntemin goodbyedpi parametreleri (seçili DNS'e göre yönlendirme parametreleriyle birlikte).
+function Get-MethodArgs([string]$Key) {
+    $m = $Methods[$Key]
+    $d = $DnsOptions[(Get-DnsKey)]
+    if ($m.Dns -and -not $d.Doh) { return "$($m.Args) $($d.Args)" }
+    return $m.Args
 }
 
 $FirstRun = -not (Test-Path -LiteralPath $SettingsPath)
@@ -180,9 +219,103 @@ function Remove-GdpiService {
 }
 
 function Get-GdpiArgs([string]$Mode) {
-    $a = $Methods[(Get-MethodKey)].Args
+    $a = Get-MethodArgs (Get-MethodKey)
     if ($Mode -eq 'liste') { $a += " --blacklist `"$ListPath`"" }
     return $a
+}
+
+# ---------------------------------------------------------------------------
+# Şifreli DNS (DoH) - Windows ağ ayarları
+# ---------------------------------------------------------------------------
+function Test-DohSupported {
+    return ([Environment]::OSVersion.Version.Build -ge 22000) -and
+           [bool](Get-Command Set-DnsClientDohServerAddress -ErrorAction SilentlyContinue)
+}
+
+function Get-DnsAdapters {
+    return @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceGuid })
+}
+
+# Bağdaştırıcıya elle girilmiş DNS sunucuları (boşsa DNS otomatik / DHCP'den alınıyordur).
+function Get-StaticDns([string]$Guid, [string]$Stack) {
+    $p = "HKLM:\SYSTEM\CurrentControlSet\Services\$Stack\Parameters\Interfaces\$Guid"
+    $v = (Get-ItemProperty -LiteralPath $p -Name NameServer -ErrorAction SilentlyContinue).NameServer
+    if ($v) { return @($v -split '[,\s]+' | Where-Object { $_ }) }
+    return @()
+}
+
+function Enable-DohDns([string]$Key) {
+    if (-not (Test-DohSupported)) {
+        throw 'Şifreli DNS (Cloudflare / Google) için Windows 11 gerekir. DNS olarak Yandex veya Quad9 seçin.'
+    }
+    $opt = $DnsOptions[$Key]
+    $adapters = Get-DnsAdapters
+    if ($adapters.Count -eq 0) { throw 'DNS ayarı yapılacak ağ bağdaştırıcısı bulunamadı.' }
+
+    # Değiştirmeden önce her bağdaştırıcının özgün ayarını yedekle. Yedeği olan bağdaştırıcının
+    # yedeği, geri yüklenene kadar asla üzerine yazılmaz (sonradan eklenen bağdaştırıcılar yedeğe eklenir).
+    $backup = @($Settings.DnsBackup | Where-Object { $_ })
+    $known  = @($backup | ForEach-Object { [string]$_.Guid })
+    $added  = $false
+    foreach ($a in $adapters) {
+        if ($known -contains [string]$a.InterfaceGuid) { continue }
+        $backup += [pscustomobject]@{
+            Guid = [string]$a.InterfaceGuid
+            Name = [string]$a.Name
+            V4   = @(Get-StaticDns $a.InterfaceGuid 'Tcpip')
+            V6   = @(Get-StaticDns $a.InterfaceGuid 'Tcpip6')
+        }
+        $added = $true
+    }
+    if ($added) {
+        $Settings.DnsBackup = $backup
+        Save-Settings
+    }
+
+    foreach ($ip in $opt.Servers) {
+        if (Get-DnsClientDohServerAddress -ServerAddress $ip -ErrorAction SilentlyContinue) {
+            Set-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $opt.Template -AllowFallbackToUdp $false -AutoUpgrade $true | Out-Null
+        } else {
+            Add-DnsClientDohServerAddress -ServerAddress $ip -DohTemplate $opt.Template -AllowFallbackToUdp $false -AutoUpgrade $true | Out-Null
+        }
+    }
+    foreach ($a in $adapters) {
+        try {
+            Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses $opt.Servers
+        } catch {
+            # IPv6'sı kapalı bağdaştırıcılar IPv6 adreslerini reddedebilir; yalnızca IPv4 ile dene.
+            Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses @($opt.Servers | Where-Object { -not $_.Contains(':') })
+        }
+    }
+    try { Clear-DnsClientCache } catch { }
+}
+
+# Şifreli DNS'ten önceki ağ ayarlarını geri yükler (yedek yoksa hiçbir şey yapmaz).
+function Restore-SystemDns {
+    if (-not $Settings.DnsBackup) { return }
+    foreach ($b in @($Settings.DnsBackup)) {
+        $a = Get-DnsAdapters | Where-Object { [string]$_.InterfaceGuid -eq $b.Guid } | Select-Object -First 1
+        if (-not $a) { continue }
+        Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ResetServerAddresses
+        $static = @(@($b.V4) + @($b.V6) | Where-Object { $_ })
+        if ($static.Count) { Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses $static }
+    }
+    # DoH sunucu kayıtlarını Windows varsayılanına (otomatik yükseltme kapalı) döndür.
+    foreach ($o in $DnsOptions.Values) {
+        if (-not $o.Doh) { continue }
+        foreach ($ip in $o.Servers) {
+            try { Set-DnsClientDohServerAddress -ServerAddress $ip -AutoUpgrade $false -AllowFallbackToUdp $false -ErrorAction Stop | Out-Null } catch { }
+        }
+    }
+    $Settings.Remove('DnsBackup')
+    Save-Settings
+    try { Clear-DnsClientCache } catch { }
+}
+
+# Seçili DNS'e göre Windows ağ ayarlarını uygular ya da eski haline getirir.
+function Sync-SystemDns {
+    $k = Get-DnsKey
+    if ($DnsOptions[$k].Doh) { Enable-DohDns $k } else { Restore-SystemDns }
 }
 
 function Wait-ServiceStopped([int]$TimeoutMs = 10000) {
@@ -201,33 +334,42 @@ function Install-GdpiService([string]$Mode) {
     if (-not (Test-Path -LiteralPath $ExePath)) {
         throw "goodbyedpi.exe bulunamadı:`n$ExePath`n`nSürüm (release) ZIP'indeki x86 ve x86_64 klasörlerini bu panelin yanına çıkarın."
     }
-    $bin  = "`"$ExePath`" " + (Get-GdpiArgs $Mode)
-    $desc = if ($Mode -eq 'liste') { 'Türkiye için DPI atlatma - Güvenli Liste modu (GoodbyeDPI Paneli)' }
-            else                   { 'Türkiye için DPI atlatma - Standart mod (GoodbyeDPI Paneli)' }
+    try {
+        Sync-SystemDns
+        $bin  = "`"$ExePath`" " + (Get-GdpiArgs $Mode)
+        $desc = if ($Mode -eq 'liste') { 'Türkiye için DPI atlatma - Güvenli Liste modu (GoodbyeDPI Paneli)' }
+                else                   { 'Türkiye için DPI atlatma - Standart mod (GoodbyeDPI Paneli)' }
 
-    $svc = Get-CimInstance -ClassName Win32_Service -Filter "Name='$ServiceName'" -ErrorAction SilentlyContinue
-    if ($svc) {
-        if ($svc.State -ne 'Stopped') {
-            & sc.exe stop $ServiceName | Out-Null
-            if (-not (Wait-ServiceStopped)) { throw 'Servis durdurulamadı. Biraz bekleyip tekrar deneyin.' }
+        $svc = Get-CimInstance -ClassName Win32_Service -Filter "Name='$ServiceName'" -ErrorAction SilentlyContinue
+        if ($svc) {
+            if ($svc.State -ne 'Stopped') {
+                & sc.exe stop $ServiceName | Out-Null
+                if (-not (Wait-ServiceStopped)) { throw 'Servis durdurulamadı. Biraz bekleyip tekrar deneyin.' }
+            }
+            $r = Invoke-CimMethod -InputObject $svc -MethodName Change -Arguments @{ PathName = $bin; StartMode = 'Automatic' }
+            if ($r.ReturnValue -ne 0) {
+                throw "Servis ayarları güncellenemedi (hata kodu: $($r.ReturnValue))."
+            }
+            Set-Service -Name $ServiceName -Description $desc
+        } else {
+            New-Service -Name $ServiceName -DisplayName 'GoodbyeDPI' -BinaryPathName $bin `
+                -StartupType Automatic -Description $desc | Out-Null
         }
-        $r = Invoke-CimMethod -InputObject $svc -MethodName Change -Arguments @{ PathName = $bin; StartMode = 'Automatic' }
-        if ($r.ReturnValue -ne 0) {
-            throw "Servis ayarları güncellenemedi (hata kodu: $($r.ReturnValue))."
+        & sc.exe start $ServiceName | Out-Null
+        if (-not (Wait-ServiceRunning)) {
+            throw "Servis çalıştırılamadı. Antivirüs WinDivert sürücüsünü engellemiş olabilir ya da seçilen parametreler geçersiz olabilir."
         }
-        Set-Service -Name $ServiceName -Description $desc
-    } else {
-        New-Service -Name $ServiceName -DisplayName 'GoodbyeDPI' -BinaryPathName $bin `
-            -StartupType Automatic -Description $desc | Out-Null
-    }
-    & sc.exe start $ServiceName | Out-Null
-    if (-not (Wait-ServiceRunning)) {
-        throw "Servis çalıştırılamadı. Antivirüs WinDivert sürücüsünü engellemiş olabilir ya da seçilen parametreler geçersiz olabilir."
+    } catch {
+        # Servis çalışmıyorsa şifreli DNS'i açık bırakma; önceki DNS ayarlarına dön.
+        try { Restore-SystemDns } catch { }
+        throw
     }
 }
 
 # Kapat: servisi silmeden durdurur ve açılışta başlamaması için "Elle" başlatmaya alır.
+# Şifreli DNS açıksa Windows'un önceki DNS ayarları da geri yüklenir.
 function Stop-GdpiService {
+    Restore-SystemDns
     if (-not (Test-ServiceExists $ServiceName)) { return }
     & sc.exe stop $ServiceName | Out-Null
     if (-not (Wait-ServiceStopped)) { throw 'Servis durdurulamadı. Biraz bekleyip tekrar deneyin.' }
@@ -255,9 +397,27 @@ function Wait-ServiceRunning([int]$TimeoutMs = 10000) {
 # Servisin komut satırındaki parametrelerden yöntemi bulur (bulamazsa $null).
 function Find-MethodKey([string]$PathName) {
     $a = $PathName -replace '^\s*"[^"]*"\s*', '' -replace '^\s*\S+\.exe\s*', ''
-    $a = ($a -replace '--blacklist\s+("[^"]*"|\S+)', '' -replace '\s+', ' ').Trim()
-    foreach ($k in $MethodKeys) {
-        if ((($Methods[$k].Args -replace '\s+', ' ').Trim()) -eq $a) { return $k }
+    $a = $a -replace '--blacklist\s+("[^"]*"|\S+)', ''
+    $hasDns = $a -match '--dns-addr'
+    $a = ($a -replace $DnsArgPattern, '' -replace '\s+', ' ').Trim()
+    # DNS parametresi varsa yalnızca DNS yönlendirmeli yöntemler; yoksa (şifreli DNS seçili değilse) yalnızca diğerleri.
+    $anyDns = -not $hasDns -and $DnsOptions[(Get-DnsKey)].Doh
+    $found = @($MethodKeys | Where-Object {
+        ((($Methods[$_].Args -replace '\s+', ' ').Trim()) -eq $a) -and ($anyDns -or ($Methods[$_].Dns -eq $hasDns))
+    })
+    if ($found.Count -eq 0) { return $null }
+    # Aynı parametrelere denk gelen birden çok yöntem varsa kayıtlı seçimi tercih et.
+    $cur = Get-MethodKey
+    if ($found -contains $cur) { return $cur }
+    return $found[0]
+}
+
+# Servisin komut satırındaki --dns-addr değerinden DNS seçeneğini bulur (yoksa $null).
+function Find-DnsKey([string]$PathName) {
+    if ($PathName -notmatch '--dns-addr\s+(\S+)') { return $null }
+    $ip = $Matches[1]
+    foreach ($k in $DnsKeys) {
+        if (-not $DnsOptions[$k].Doh -and $DnsOptions[$k].Args -match "--dns-addr $([regex]::Escape($ip)) ") { return $k }
     }
     return $null
 }
@@ -274,6 +434,8 @@ function Get-ServiceState {
         Path      = $path
         Mode      = if ($path -match '--blacklist') { 'liste' } else { 'standart' }
         MethodKey = Find-MethodKey $path
+        DnsKey    = Find-DnsKey $path
+        HasDnsArg = $path -match '--dns-addr'
     }
 }
 
@@ -341,7 +503,7 @@ function New-Ctl([string]$Type, [int]$X, [int]$Y, [int]$W, [int]$H, [string]$Tex
 
 $form = New-Object Windows.Forms.Form
 $form.Text            = $AppTitle
-$form.ClientSize      = New-Object Drawing.Size(460, 628)
+$form.ClientSize      = New-Object Drawing.Size(460, 660)
 $form.FormBorderStyle = 'FixedSingle'
 $form.MaximizeBox     = $false
 $form.StartPosition   = 'CenterScreen'
@@ -366,7 +528,7 @@ foreach ($b in @($btnStd, $btnList, $btnOff)) { $b.UseVisualStyleBackColor = $fa
 $grpMode.Controls.AddRange(@($btnStd, $btnList, $btnOff, $btnManage))
 
 # --- Ayarlar ---
-$grpSet = New-Ctl GroupBox 12 232 436 124 'Ayarlar'
+$grpSet = New-Ctl GroupBox 12 232 436 156 'Ayarlar'
 $lblIsp = New-Ctl Label 12 28 110 20 'İnternet sağlayıcı:'
 $cmbIsp = New-Ctl ComboBox 130 25 294 24
 $cmbIsp.DropDownStyle = 'DropDownList'
@@ -375,12 +537,16 @@ $lblMethod = New-Ctl Label 12 60 110 20 'Yöntem:'
 $cmbMethod = New-Ctl ComboBox 130 57 294 24
 $cmbMethod.DropDownStyle = 'DropDownList'
 foreach ($k in $MethodKeys) { [void]$cmbMethod.Items.Add($Methods[$k].Name) }
-$lblDnsWarn = New-Ctl Label 12 88 412 30
+$lblDns = New-Ctl Label 12 92 110 20 'DNS:'
+$cmbDns = New-Ctl ComboBox 130 89 294 24
+$cmbDns.DropDownStyle = 'DropDownList'
+foreach ($k in $DnsKeys) { [void]$cmbDns.Items.Add($DnsOptions[$k].Name) }
+$lblDnsWarn = New-Ctl Label 12 120 412 30
 $lblDnsWarn.ForeColor = [Drawing.Color]::DarkRed
-$grpSet.Controls.AddRange(@($lblIsp, $cmbIsp, $lblMethod, $cmbMethod, $lblDnsWarn))
+$grpSet.Controls.AddRange(@($lblIsp, $cmbIsp, $lblMethod, $cmbMethod, $lblDns, $cmbDns, $lblDnsWarn))
 
 # --- Strateji testi ---
-$grpTest = New-Ctl GroupBox 12 364 436 224 'Strateji Testi'
+$grpTest = New-Ctl GroupBox 12 396 436 224 'Strateji Testi'
 $lblUrl  = New-Ctl Label 12 29 90 20 'Test adresi:'
 $txtUrl  = New-Ctl TextBox 104 26 196 24
 $btnTest = New-Ctl Button 308 24 116 28 'Testi Başlat'
@@ -391,9 +557,9 @@ $txtLog.ScrollBars = 'Vertical'
 $txtLog.Font = New-Object Drawing.Font('Consolas', 8.5)
 $grpTest.Controls.AddRange(@($lblUrl, $txtUrl, $btnTest, $txtLog))
 
-$btnShortcut  = New-Ctl Button 12 594 214 26 'Masaüstü kısayolunu yeniden oluştur'
-$btnUninstall = New-Ctl Button 232 594 120 26 'Tamamen Kaldır'
-$lblVer = New-Ctl Label 358 599 90 20 "Mimari: $Arch"
+$btnShortcut  = New-Ctl Button 12 626 214 26 'Masaüstü kısayolunu yeniden oluştur'
+$btnUninstall = New-Ctl Button 232 626 120 26 'Tamamen Kaldır'
+$lblVer = New-Ctl Label 358 631 90 20 "Mimari: $Arch"
 $lblVer.TextAlign = 'TopRight'
 $lblVer.ForeColor = [Drawing.Color]::Gray
 $form.Controls.AddRange(@($grpMode, $grpSet, $grpTest, $btnShortcut, $btnUninstall, $lblVer))
@@ -409,7 +575,7 @@ $script:IsBusy = $false
 
 function Set-Busy([bool]$Busy) {
     $script:IsBusy = $Busy
-    foreach ($c in @($btnStd, $btnList, $btnOff, $btnManage, $cmbIsp, $cmbMethod, $btnTest, $txtUrl, $btnShortcut, $btnUninstall)) {
+    foreach ($c in @($btnStd, $btnList, $btnOff, $btnManage, $cmbIsp, $cmbMethod, $cmbDns, $btnTest, $txtUrl, $btnShortcut, $btnUninstall)) {
         $c.Enabled = -not $Busy
     }
     $form.UseWaitCursor = $Busy
@@ -428,6 +594,10 @@ function Update-Status {
     $st = Get-ServiceState
     $modeName = @{ standart = 'Standart'; liste = 'Güvenli Liste'; kapali = 'Kapalı' }[$st.Mode]
     $methodName = if ($st.MethodKey) { $Methods[$st.MethodKey].Name } else { 'özel parametreler' }
+    $dnsName = if ($st.DnsKey) { $DnsOptions[$st.DnsKey].Short }
+               elseif ($st.HasDnsArg) { 'özel' }
+               elseif ($Settings.DnsBackup -and $DnsOptions[(Get-DnsKey)].Doh) { $DnsOptions[(Get-DnsKey)].Short + ' (şifreli)' }
+               else { 'Windows ayarı' }
 
     $active = ''
     if (-not $st.Exists) {
@@ -438,7 +608,7 @@ function Update-Status {
         $lblStatus.Text = "Durum: Başka bir yerden kurulmuş GoodbyeDPI servisi çalışıyor.`nBir mod seçerseniz bu panelin ayarlarıyla güncellenir."
         $lblStatus.ForeColor = [Drawing.Color]::DarkOrange
     } elseif ($st.Running) {
-        $lblStatus.Text = "Durum: ÇALIŞIYOR - $modeName`n$($Settings.Isp) / $methodName"
+        $lblStatus.Text = "Durum: ÇALIŞIYOR - $modeName`n$($Settings.Isp) / $methodName / DNS: $dnsName"
         $lblStatus.ForeColor = [Drawing.Color]::DarkGreen
         $active = $st.Mode
     } elseif (-not $st.Auto) {
@@ -461,8 +631,16 @@ function Update-MethodUi {
     $cmbIsp.SelectedItem = $Settings.Isp
     $key = Get-MethodKey
     $cmbMethod.SelectedIndex = [array]::IndexOf($MethodKeys, $key)
-    $lblDnsWarn.Text = if ($Methods[$key].Dns) { '' } else {
-        'Bu yöntem DNS yönlendirmesi yapmaz: Windows ağ ayarlarından DNS''i (ör. Yandex 77.88.8.8 veya Cloudflare 1.1.1.1) değiştirmeniz gerekir.'
+    $dk = Get-DnsKey
+    $cmbDns.SelectedIndex = [array]::IndexOf($DnsKeys, $dk)
+    if ($DnsOptions[$dk].Doh) {
+        $lblDnsWarn.ForeColor = [Drawing.Color]::DimGray
+        $lblDnsWarn.Text = 'Şifreli DNS, Windows ağ ayarlarına bir mod seçildiğinde uygulanır. Kapat veya Tamamen Kaldır önceki DNS ayarınızı geri yükler.'
+    } elseif ($Methods[$key].Dns) {
+        $lblDnsWarn.Text = ''
+    } else {
+        $lblDnsWarn.ForeColor = [Drawing.Color]::DarkRed
+        $lblDnsWarn.Text = 'Bu yöntem DNS yönlendirmesi yapmaz: DNS olarak Cloudflare veya Google (şifreli) seçin ya da Windows ağ ayarlarından DNS''i değiştirin.'
     }
     $txtUrl.Text = $Settings.TestUrl
     $script:Loading = $false
@@ -484,7 +662,7 @@ function Set-Mode([string]$Mode) {
     try {
         switch ($Mode) {
             'kapali' { Stop-GdpiService }
-            'kaldir' { Remove-GdpiService -Drivers }
+            'kaldir' { Restore-SystemDns; Remove-GdpiService -Drivers }
             default  { Install-GdpiService $Mode }
         }
         $Settings.Mode = if ($Mode -eq 'kaldir') { 'kapali' } else { $Mode }
@@ -593,11 +771,18 @@ function Start-StrategyTest {
     $results = New-Object Collections.Generic.List[object]
     $st = Get-ServiceState
     $wasRunning = $st.Exists -and $st.Running
+    $dohApplied = $false
     try {
         if ($wasRunning) {
             Write-Log 'Servis durduruluyor...'
             & sc.exe stop $ServiceName | Out-Null
             Wait-WithUi 2000
+        }
+        # Şifreli DNS seçiliyse ve henüz uygulanmamışsa test süresince uygula.
+        if ($DnsOptions[(Get-DnsKey)].Doh -and -not $Settings.DnsBackup) {
+            Write-Log 'Şifreli DNS test için uygulanıyor...'
+            Enable-DohDns (Get-DnsKey)
+            $dohApplied = $true
         }
         Get-Process -Name goodbyedpi -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
@@ -616,7 +801,7 @@ function Start-StrategyTest {
         foreach ($k in $MethodKeys) {
             $m = $Methods[$k]
             Write-Log ("Deneniyor: " + $m.Name)
-            $p = Start-Process -FilePath $ExePath -ArgumentList $m.Args -WorkingDirectory (Split-Path $ExePath) `
+            $p = Start-Process -FilePath $ExePath -ArgumentList (Get-MethodArgs $k) -WorkingDirectory (Split-Path $ExePath) `
                     -WindowStyle Hidden -PassThru
             # İlk denemede WinDivert sürücüsü yükleneceği için daha uzun bekle.
             Wait-WithUi $(if ($first) { 3500 } else { 1500 })
@@ -629,7 +814,7 @@ function Start-StrategyTest {
             try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch { }
             [void]$p.WaitForExit(3000)
             Wait-WithUi 300
-            $note = if (-not $m.Dns) { ' [DNS yönlendirmesi yok]' } else { '' }
+            $note = if (-not $m.Dns -and -not $DnsOptions[(Get-DnsKey)].Doh) { ' [DNS yönlendirmesi yok]' } else { '' }
             if ($t.Ok) {
                 Write-Log ("  ÇALIŞIYOR - $($t.Ms) ms ($($t.Info))$note")
                 $results.Add([pscustomobject]@{ Key = $k; Ms = $t.Ms })
@@ -642,6 +827,10 @@ function Start-StrategyTest {
     } finally {
         Get-Process -Name goodbyedpi -ErrorAction SilentlyContinue |
             Where-Object { $_.Path -eq $ExePath } | Stop-Process -Force -ErrorAction SilentlyContinue
+        if ($dohApplied) {
+            Write-Log 'Önceki DNS ayarları geri yükleniyor...'
+            try { Restore-SystemDns } catch { Write-Log ('DNS geri yüklenemedi: ' + $_.Exception.Message) }
+        }
         if ($wasRunning) {
             Write-Log 'Servis yeniden başlatılıyor...'
             & sc.exe start $ServiceName | Out-Null
@@ -694,6 +883,20 @@ $cmbMethod.add_SelectedIndexChanged({
     Invoke-ReapplyIfActive
 })
 
+$cmbDns.add_SelectedIndexChanged({
+    if ($script:Loading -or $cmbDns.SelectedIndex -lt 0) { return }
+    $k = $DnsKeys[$cmbDns.SelectedIndex]
+    if ($DnsOptions[$k].Doh -and -not (Test-DohSupported)) {
+        Show-Error 'Şifreli DNS (Cloudflare / Google) için Windows 11 gerekir. DNS olarak Yandex veya Quad9 seçin.'
+        Update-MethodUi
+        return
+    }
+    $Settings.Dns = $k
+    Save-Settings
+    Update-MethodUi
+    Invoke-ReapplyIfActive
+})
+
 $btnShortcut.add_Click({
     try {
         $p = New-DesktopShortcut -Force
@@ -718,6 +921,7 @@ if ($FirstRun) {
     $st0 = Get-ServiceState
     if ($st0.Exists -and $st0.MethodKey) {
         $Settings.Methods[$Settings.Isp] = $st0.MethodKey
+        if ($st0.DnsKey) { $Settings.Dns = $st0.DnsKey }
         Save-Settings
     }
 }

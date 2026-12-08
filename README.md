@@ -75,7 +75,20 @@ Seçtiğiniz mod **kalıcıdır**: bilgisayarı yeniden başlattığınızda pan
 - **Yöntem** listesi, bu projedeki `.cmd` dosyalarının kullandığı yöntemlerin aynısıdır (Varsayılan ve Alternatif 1–6).
 - Her sağlayıcı için seçtiğiniz yöntem ayrı kaydedilir. Örneğin evde ve işte farklı sağlayıcı kullanıyorsanız, sağlayıcıyı değiştirmeniz yeterli olur.
 - Servis çalışırken yöntemi değiştirirseniz yeni yöntem hemen uygulanır. Servis kapalıysa bir sonraki mod seçiminizde uygulanır.
-- Kırmızı **"Bu yöntem DNS yönlendirmesi yapmaz"** uyarısını görürseniz o yöntem için Windows ağ ayarlarından DNS sunucunuzu değiştirmeniz gerekir (örneğin Yandex `77.88.8.8` veya Cloudflare `1.1.1.1`). Uyarı yoksa DNS ayarına dokunmanıza gerek yoktur.
+- Kırmızı **"Bu yöntem DNS yönlendirmesi yapmaz"** uyarısını görürseniz DNS olarak Cloudflare veya Google'ı (şifreli) seçin ya da Windows ağ ayarlarından DNS sunucunuzu kendiniz değiştirin. Uyarı yoksa ek bir şey yapmanıza gerek yoktur.
+
+### DNS seçimi
+
+Alan adlarını hangi sunucunun çözeceğini **DNS** listesinden seçebilirsiniz. Siteler geç açılıyorsa veya strateji testinde süreler yüksek çıkıyorsa başka bir DNS deneyin; en hızlısı bağlantınıza göre değişir.
+
+| DNS | Nasıl çalışır | Windows ayarı |
+|---|---|---|
+| **Yandex** (varsayılan) | GoodbyeDPI, DNS sorgularını Yandex'in 1253 portuna yönlendirir (orijinal `.cmd` dosyalarıyla aynı). | Değişmez |
+| **Quad9** | Sorgular Quad9'un 9953 portuna yönlendirilir. | Değişmez |
+| **Cloudflare** / **Google** | Windows 11'in yerleşik **şifreli DNS** (DNS over HTTPS) özelliği kullanılır. | Değişir; **Kapat** veya **Tamamen Kaldır** önceki ayarı geri yükler |
+
+> [!NOTE]
+> Cloudflare (`1.1.1.1`) ve Google (`8.8.8.8`) yalnızca standart 53 portunda çalışır. İnternet sağlayıcıları bu porttaki sorgulara müdahale ettiği için bu iki sunucu ancak şifreli olarak kullanılabilir; bu yüzden Windows 11 gerektirir. DNS yalnızca bir sitenin **ilk açılışındaki** adres çözme süresini etkiler; oyun içi veya sesli sohbetteki pingi değiştirmez.
 
 ### Strateji Testi: hangi yöntem sizde çalışıyor?
 
@@ -108,9 +121,10 @@ Pencerenin altındaki **Tamamen Kaldır** düğmesi GoodbyeDPI servisini ve WinD
 | "Servis çalıştırılamadı" uyarısı | Antivirüs WinDivert sürücüsünü engelliyor olabilir (özellikle Kaspersky, yukarıdaki nota bakın). Klasörü antivirüsün dışlamalarına ekleyin. |
 | Durum "ÇALIŞIYOR" ama site açılmıyor | **Strateji Testi** ile sizde çalışan yöntemi bulun. Güvenli Liste modundaysanız sitenin listede olduğundan emin olun. |
 | Durum kırmızı "DURMUŞ" | Modu yeniden seçin. Sorun devam ederse Strateji Testi ile başka bir yöntem deneyin. |
+| DNS Cloudflare/Google iken otel, kafe gibi giriş sayfalı bir Wi-Fi'da internet yok | Şifreli DNS giriş sayfasının açılmasını engelleyebilir. **Kapat**'a basın, Wi-Fi'a giriş yapın, sonra modu yeniden seçin. |
 
 > [!NOTE]
-> Güvenli Liste modunda DNS yönlendirmesi (Yandex DNS) yine **tüm** trafik için geçerlidir. Liste yalnızca DPI atlatmanın hangi sitelere uygulanacağını belirler.
+> Güvenli Liste modunda seçtiğiniz DNS yine **tüm** trafik için geçerlidir. Liste yalnızca DPI atlatmanın hangi sitelere uygulanacağını belirler.
 
 Panel dışındaki her şey (`.cmd` dosyaları, aşağıdaki orijinal açıklamalar) orijinal projeyle aynıdır ve isteyenler için kullanılmaya devam edebilir.
 
