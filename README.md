@@ -122,6 +122,7 @@ Pencerenin altındaki **Tamamen Kaldır** düğmesi GoodbyeDPI servisini ve WinD
 | Durum "ÇALIŞIYOR" ama site açılmıyor | **Strateji Testi** ile sizde çalışan yöntemi bulun. Güvenli Liste modundaysanız sitenin listede olduğundan emin olun. |
 | Durum kırmızı "DURMUŞ" | Modu yeniden seçin. Sorun devam ederse Strateji Testi ile başka bir yöntem deneyin. |
 | DNS Cloudflare/Google iken otel, kafe gibi giriş sayfalı bir Wi-Fi'da internet yok | Şifreli DNS giriş sayfasının açılmasını engelleyebilir. **Kapat**'a basın, Wi-Fi'a giriş yapın, sonra modu yeniden seçin. |
+| PS Remote Play gibi bir uygulama açılırken çöküyor | GoodbyeDPI'ın kullandığı WinDivert sürücüsü yüklüyken bazı uygulamalar çöker. **Kapat**'a basın: Kapat sürücüyü de durdurur, bilgisayarı yeniden başlatmanız gerekmez. |
 
 > [!NOTE]
 > Güvenli Liste modunda seçtiğiniz DNS yine **tüm** trafik için geçerlidir. Liste yalnızca DPI atlatmanın hangi sitelere uygulanacağını belirler.

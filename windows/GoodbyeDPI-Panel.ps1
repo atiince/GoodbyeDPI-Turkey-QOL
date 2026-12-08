@@ -366,14 +366,31 @@ function Install-GdpiService([string]$Mode) {
     }
 }
 
-# Kapat: servisi silmeden durdurur ve açılışta başlamaması için "Elle" başlatmaya alır.
-# Şifreli DNS açıksa Windows'un önceki DNS ayarları da geri yüklenir.
+# WinDivert sürücüsü goodbyedpi durduktan sonra da yeniden başlatmaya kadar yüklü kalır. Yüklü kaldığı
+# sürece bazı uygulamalar (ör. PS Remote Play) çöker. Burada sürücü durdurulur; goodbyedpi bir sonraki
+# açılışta onu kendisi yeniden yükler. Başka bir program sürücüyü kullanıyorsa durmayabilir; hata verilmez.
+function Stop-WinDivertDriver {
+    foreach ($n in 'WinDivert', 'WinDivert14') {
+        if (-not (Test-ServiceExists $n)) { continue }
+        & sc.exe stop $n | Out-Null
+        for ($i = 0; $i -lt 20; $i++) {
+            $q = (& sc.exe query $n) -join ' '
+            if ($q -match 'STOPPED' -or $LASTEXITCODE -eq 1060) { break }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+}
+
+# Kapat: servisi silmeden durdurur, açılışta başlamaması için "Elle" başlatmaya alır ve WinDivert
+# sürücüsünü de durdurur. Şifreli DNS açıksa Windows'un önceki DNS ayarları da geri yüklenir.
 function Stop-GdpiService {
     Restore-SystemDns
-    if (-not (Test-ServiceExists $ServiceName)) { return }
-    & sc.exe stop $ServiceName | Out-Null
-    if (-not (Wait-ServiceStopped)) { throw 'Servis durdurulamadı. Biraz bekleyip tekrar deneyin.' }
-    Set-Service -Name $ServiceName -StartupType Manual
+    if (Test-ServiceExists $ServiceName) {
+        & sc.exe stop $ServiceName | Out-Null
+        if (-not (Wait-ServiceStopped)) { throw 'Servis durdurulamadı. Biraz bekleyip tekrar deneyin.' }
+        Set-Service -Name $ServiceName -StartupType Manual
+    }
+    Stop-WinDivertDriver
 }
 
 function Wait-ServiceRunning([int]$TimeoutMs = 10000) {
