@@ -154,12 +154,13 @@ Bu depo [cagritaskn/GoodbyeDPI-Turkey](https://github.com/cagritaskn/GoodbyeDPI-
 - `windows/PANEL-KULLANIMI.txt`: sürüm paketindeki kısa kullanım notu
 - `windows/KAYNAK-KODLARI.txt`: sürüm paketindeki programların lisansları ve kaynak kod adresleri
 - `src/tcpsplit.c`, `src/tcpsplit.h`: TCP parçalarını örtüştürerek (`--seqovl`) ve site adının ortasından (`--frag-mid-sni`) bölme
+- `src/hellotrack.c`, `src/hellotrack.h`: Güvenli Liste için iki pakete taşan TLS mesajlarını birlikte değerlendirme
 - `tests/test_tcpsplit.c`: bölme kodunun çevrimdışı testi
 - `tests/hat-testi.ps1`, `tests/hat-testi.cmd`: yöntemleri gerçek bağlantıda deneyen geliştirici testi
 - `windows/panel.png`: bu sayfadaki ekran görüntüsü
 
 **Bu fork'ta değiştirilen dosyalar:**
-- `src/goodbyedpi.c`: `--seqovl`, `--seqovl-same` ve `--frag-mid-sni` seçenekleri eklendi (henüz yayınlanan sürümde yok)
+- `src/goodbyedpi.c`: `--seqovl`, `--seqovl-same` ve `--frag-mid-sni` seçenekleri eklendi, `--blacklist` site adı ikinci pakette olsa da siteyi tanıyor (henüz yayınlanan sürümde yok)
 - `README.md`: bu "QOL" bölümü ve en baştaki fork notu eklendi; orijinal metin aşağıda değiştirilmeden duruyor
 - `.gitignore`: sürüm dosyalarının ve kişisel panel ayarlarının depoya girmemesi için satırlar eklendi
 - `.editorconfig`: `.ps1` ve `.cmd` dosyaları için karakter kodlaması ve satır sonu ayarları eklendi

@@ -21,6 +21,7 @@
 #include "blackwhitelist.h"
 #include "fakepackets.h"
 #include "tcpsplit.h"
+#include "hellotrack.h"
 
 // My mingw installation does not load inet_pton definition for some reason
 WINSOCK_API_LINKAGE INT WSAAPI inet_pton(INT Family, LPCSTR pStringBuf, PVOID pAddr);
@@ -641,6 +642,9 @@ int main(int argc, char *argv[]) {
     bool debug_exit = false;
     int i, should_reinject, should_recalc_checksum = 0;
     int sni_ok = 0;
+    int hello_forced = 0;
+    hello_key_t hello_key;
+    enum hello_result_e hello_result;
     int opt;
     int packet_v4, packet_v6;
     HANDLE w_filter = NULL;
@@ -1264,7 +1268,7 @@ int main(int argc, char *argv[]) {
     signal(SIGINT, sigint_handler);
 
     while (1) {
-        if (WinDivertRecv(w_filter, packet, sizeof(packet), &packetLen, &addr)) {
+        if (hello_next_packet(w_filter, packet, sizeof(packet), &packetLen, &addr, &hello_forced)) {
             debug("Got %s packet, len=%d!\n", addr.Outbound ? "outbound" : "inbound",
                    packetLen);
             should_reinject = 1;
@@ -1316,6 +1320,37 @@ int main(int argc, char *argv[]) {
                 //printf("Got parsed packet, len=%d!\n", packet_dataLen);
                 /* Got a TCP packet WITH DATA */
 
+                /* If the host name is not in the first packet of TLS ClientHello,
+                 * the decision is made when the next one is received.
+                 */
+                if (do_blacklist && !hello_forced && addr.Outbound && ppTcpHdr->DstPort != htons(80)) {
+                    const char *hello_data;
+                    unsigned int hello_len;
+                    int hello_complete;
+
+                    memset(&hello_key, 0, sizeof(hello_key));
+                    if (packet_v4) {
+                        hello_key.srcip[0] = ppIpHdr->SrcAddr;
+                        hello_key.dstip[0] = ppIpHdr->DstAddr;
+                    } else {
+                        ipv6_copy_addr(hello_key.srcip, ppIpV6Hdr->SrcAddr);
+                        ipv6_copy_addr(hello_key.dstip, ppIpV6Hdr->DstAddr);
+                    }
+                    hello_key.srcport = ppTcpHdr->SrcPort;
+                    hello_key.dstport = ppTcpHdr->DstPort;
+
+                    if (hello_continue(w_filter, &hello_key, ntohl(ppTcpHdr->SeqNum),
+                                       packet, packetLen, packet_dataLen, &addr,
+                                       &hello_data, &hello_len, &hello_complete) == HELLO_HELD)
+                    {
+                        if (extract_sni(hello_data, hello_len, &host_addr, &host_len))
+                            hello_decide(w_filter, blackwhitelist_check_hostname(host_addr, host_len));
+                        else if (hello_complete)
+                            hello_decide(w_filter, do_allow_no_sni);
+                        continue;
+                    }
+                }
+
                 /* Handle INBOUND packet with data and find HTTP REDIRECT in there */
                 if (!addr.Outbound && packet_dataLen > 16) {
                     /* If INBOUND packet with DATA (tcp.Ack) */
@@ -1359,11 +1394,22 @@ int main(int argc, char *argv[]) {
                             sni_ok = extract_sni(packet_data, packet_dataLen,
                                         &host_addr, &host_len);
                         }
+                        if (do_blacklist && !sni_ok && !hello_forced &&
+                            hello_is_partial(packet_data, packet_dataLen))
+                        {
+                            hello_result = hello_begin(w_filter, &hello_key, ntohl(ppTcpHdr->SeqNum),
+                                                       packet, packetLen, packet_dataLen, &addr,
+                                                       max_payload_size);
+                            if (hello_result == HELLO_HELD)
+                                continue;
+                            if (hello_result == HELLO_MATCH)
+                                hello_forced = 1;
+                        }
                         if (
                              (do_blacklist && sni_ok &&
                               blackwhitelist_check_hostname(host_addr, host_len)
                              ) ||
-                             (do_blacklist && !sni_ok && do_allow_no_sni) ||
+                             (do_blacklist && !sni_ok && (do_allow_no_sni || hello_forced)) ||
                              (!do_blacklist)
                            )
                         {
