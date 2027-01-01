@@ -160,7 +160,7 @@ Bu depo [cagritaskn/GoodbyeDPI-Turkey](https://github.com/cagritaskn/GoodbyeDPI-
 - `.gitignore`: sürüm dosyalarının ve kişisel panel ayarlarının depoya girmemesi için satırlar eklendi
 - `.editorconfig`: `.ps1` ve `.cmd` dosyaları için karakter kodlaması ve satır sonu ayarları eklendi
 
-Değişikliklerin tamamı depo geçmişinde (commit'lerde) görülebilir. GoodbyeDPI'ın kaynak kodu (`src/`) ve orijinal `.cmd` dosyaları değiştirilmemiştir.
+Değişikliklerin tamamı depo geçmişinde (commit'lerde) görülebilir. GoodbyeDPI kaynak kodunda (`src/`) yalnızca yukarıda yazan değişiklikler var; orijinal `.cmd` dosyaları değiştirilmemiştir.
 
 **Sürüm paketindeki üçüncü taraf bileşenler:**
 
