@@ -27,6 +27,7 @@ Bu depo, [cagritaskn/GoodbyeDPI-Turkey](https://github.com/cagritaskn/GoodbyeDPI
 
 **Bu fork'ta neler var:**
 - Masaüstü kısayolundan açılan Türkçe bir panel
+- Saatin yanındaki **sistem tepsisi simgesinden** pencere açmadan hızlı kontrol
 - **Standart** (tüm siteler) ve **Güvenli Liste** (sadece seçtiğiniz siteler) modları
 - Tek tıkla **Kapat** ve gerektiğinde **Tamamen Kaldır**
 - İnternet sağlayıcınıza göre yöntem seçimi; seçimleriniz kaydedilir
@@ -60,6 +61,18 @@ Pencerenin üstündeki **Durum** satırı her zaman şu anki durumu gösterir: *
 | **Kapat** | DPI atlatmayı durdurur. Bilgisayar açılışında da başlamaz. | Geçici olarak kapatmak istediğinizde. Tekrar açmak için bir mod seçmeniz yeterli. |
 
 Seçtiğiniz mod **kalıcıdır**: bilgisayarı yeniden başlattığınızda paneli açmanıza gerek kalmadan aynı modla çalışmaya devam eder.
+
+### Sistem tepsisinden hızlı kontrol
+
+Panel açıkken saatin yanında bir simgesi olur. Simgeye tıkladığınızda açılan menüden **Standart**, **Güvenli Liste** veya **Kapat**'ı seçebilirsiniz; pencereyi açmanız gerekmez.
+
+- Simgedeki noktanın rengi durumu gösterir: **yeşil** Standart, **mavi** Güvenli Liste, **gri** kapalı, **turuncu** bir sorun var ya da başka bir GoodbyeDPI servisi çalışıyor.
+- Pencereyi **X** ile kapattığınızda panel kapanmaz, tepsiye gizlenir. Menüdeki **Paneli Aç** ya da masaüstü kısayolu pencereyi geri getirir.
+- **Windows açılınca tepside başlat** seçeneğini işaretlerseniz simge her açılışta kendiliğinden, yönetici izni sormadan gelir. Bunun için "GoodbyeDPI Paneli" adında bir zamanlanmış görev oluşturulur; işareti kaldırınca silinir.
+- **Panelden Çık** yalnızca paneli kapatır; seçtiğiniz mod arka planda çalışmaya devam eder.
+
+> [!TIP]
+> Windows 11 yeni simgeleri saatin yanındaki **^** okunun içine saklar. Simgeyi oradan görev çubuğuna sürüklerseniz hep görünür kalır.
 
 ### Güvenli listeyi düzenleme
 
@@ -104,12 +117,12 @@ Hangi yöntemi seçeceğinizi bilmiyorsanız:
 
 ### Tamamen kaldırma
 
-Pencerenin altındaki **Tamamen Kaldır** düğmesi GoodbyeDPI servisini ve WinDivert sürücüsünü bilgisayardan siler. Bu, projedeki `service_remove.cmd` dosyasıyla aynı işi yapar. Ayarlarınız ve güvenli listeniz silinmez; tekrar bir mod seçtiğinizde servis yeniden kurulur. GoodbyeDPI'ı bilgisayarınızdan tamamen kaldırmak istiyorsanız önce bu düğmeye basın, sonra klasörü silin.
+Pencerenin altındaki **Tamamen Kaldır** düğmesi GoodbyeDPI servisini, WinDivert sürücüsünü ve varsa panelin Windows açılışında başlatma görevini bilgisayardan siler. Ayarlarınız ve güvenli listeniz silinmez; tekrar bir mod seçtiğinizde servis yeniden kurulur. GoodbyeDPI'ı bilgisayarınızdan tamamen kaldırmak istiyorsanız önce bu düğmeye basın, tepsi menüsünden **Panelden Çık**'ı seçin, sonra klasörü silin.
 
 ### Diğer
 
 - **Masaüstü kısayolunu yeniden oluştur:** Kısayolu yanlışlıkla sildiyseniz geri getirir.
-- **Klasörü taşıdıysanız** paneli yeni konumdaki `GoodbyeDPI-Panel.cmd` ile açın, kısayolu yeniden oluşturun ve modu yeniden seçin.
+- **Klasörü taşıdıysanız** paneli yeni konumdaki `GoodbyeDPI-Panel.cmd` ile açın, kısayolu yeniden oluşturun ve modu yeniden seçin. Tepside başlatmayı kullanıyorsanız onu da yeniden işaretleyin.
 - Ayarlar `ayarlar.json`, güvenli liste `guvenli_liste.txt` dosyasında, panelle aynı klasörde tutulur.
 
 ## 3. Sık karşılaşılan durumlar

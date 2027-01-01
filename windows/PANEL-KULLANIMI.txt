@@ -20,6 +20,14 @@ MODLAR
 
 Seçtiğiniz mod kalıcıdır: bilgisayar yeniden başlayınca aynı modla çalışır.
 
+SİSTEM TEPSİSİ
+Panel açıkken saatin yanında bir simgesi olur (^ okunun içinde olabilir;
+görev çubuğuna sürükleyin). Simgeye tıklayıp modu doğrudan değiştirin.
+- Nokta rengi: yeşil Standart, mavi Güvenli Liste, gri kapalı, turuncu sorun.
+- Pencereyi X ile kapatmak paneli tepsiye gizler.
+- "Windows açılınca tepside başlat" simgeyi her açılışta getirir.
+- "Panelden Çık" yalnızca paneli kapatır, seçili mod çalışmaya devam eder.
+
 HANGİ YÖNTEM?
 "Strateji Testi" bölümünde "Testi Başlat" düğmesine basın. Panel bütün
 yöntemleri dener ve sizde çalışanları gösterir.
@@ -34,7 +42,8 @@ açılıyorsa (strateji testinde süreler yüksekse) farklı bir DNS deneyin.
                              Kaldır" önceki ayarı geri yükler.
 
 KALDIRMA
-Panelin altındaki "Tamamen Kaldır" düğmesine basın, sonra bu klasörü silin.
+Panelin altındaki "Tamamen Kaldır" düğmesine basın, tepsi
+menüsünden "Panelden Çık"ı seçin, sonra bu klasörü silin.
 
 Ayrıntılı kılavuz:
 https://github.com/atiince/GoodbyeDPI-Turkey-QOL#goodbyedpi-türkiye-qol--grafik-arayüzlü-kullanım

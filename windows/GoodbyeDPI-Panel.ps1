@@ -8,6 +8,9 @@
       - Kapat              : servis ve WinDivert sürücüsü kaldırılır
       - İnternet sağlayıcı ve yöntem seçimi (ayarlar.json içinde saklanır)
       - Strateji testi     : yöntemleri tek tek deneyip çalışanları listeler
+      - Sistem tepsisi     : pencere kapatılınca panel saatin yanındaki simgede kalır, mod oradan değiştirilir
+
+    -Tray parametresiyle pencere açılmadan, yalnızca sistem tepsisinde başlar.
 
     Seçilen mod "GoodbyeDPI" Windows servisi olarak otomatik başlatmayla kurulur,
     bu yüzden bilgisayar yeniden başlatıldığında da aynı ayarlarla çalışmaya devam eder.
@@ -17,6 +20,7 @@
     GoodbyeDPI Türkiye QOL - https://github.com/atiince/GoodbyeDPI-Turkey-QOL
     Bu dosya, projenin geri kalanı gibi Apache License 2.0 ile lisanslanmıştır (bkz. LICENSE).
 #>
+param([switch]$Tray)
 
 $ErrorActionPreference = 'Stop'
 
@@ -29,6 +33,8 @@ $Arch         = if ([Environment]::Is64BitOperatingSystem) { 'x86_64' } else { '
 $ExePath      = Join-Path $Root "$Arch\goodbyedpi.exe"
 $AppTitle     = 'GoodbyeDPI Türkiye Paneli'
 $ShortcutName = 'GoodbyeDPI Paneli.lnk'
+$TaskName     = 'GoodbyeDPI Paneli'
+$ShowEventName = 'Local\GoodbyeDPI-Turkiye-Paneli-Goster'
 
 # ---------------------------------------------------------------------------
 # Masaüstü kısayolu
@@ -51,15 +57,40 @@ function New-DesktopShortcut {
 }
 
 # ---------------------------------------------------------------------------
+# Tek kopya: panel zaten açıksa (ör. sistem tepsisindeyse) yönetici izni sormadan onun penceresini göster.
+# Olay nesnesine erişilemezse aşağıda normal yoldan devam edilir; yükseltilmiş kopya aynı denetimi tekrarlar.
+# ---------------------------------------------------------------------------
+try {
+    $running = [Threading.EventWaitHandle]::OpenExisting($ShowEventName, 'Modify, Synchronize')
+    if (-not $Tray) { [void]$running.Set() }
+    $running.Dispose()
+    exit
+} catch { }
+
+# ---------------------------------------------------------------------------
 # Yönetici yetkisi: değilse kısayolu (kullanıcının masaüstüne) oluştur ve yükseltilmiş olarak yeniden başlat
 # ---------------------------------------------------------------------------
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     try { New-DesktopShortcut | Out-Null } catch { }
     try {
-        Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @(
-            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$ScriptPath`"")
+        $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$ScriptPath`"")
+        if ($Tray) { $relaunch += '-Tray' }
+        Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $relaunch
     } catch { }
+    exit
+}
+
+# Oturumdaki (yükseltilmemiş) kullanıcı da bu olayı tetikleyebilmeli; tek etkisi pencereyi göstermektir.
+$evtSec = New-Object Security.AccessControl.EventWaitHandleSecurity
+foreach ($rule in @(@('S-1-5-4', 'Modify, Synchronize'), @('S-1-5-32-544', 'FullControl'))) {
+    $sid = New-Object Security.Principal.SecurityIdentifier($rule[0])
+    $evtSec.AddAccessRule((New-Object Security.AccessControl.EventWaitHandleAccessRule($sid, $rule[1], 'Allow')))
+}
+$createdNew = $false
+$ShowEvent = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, $ShowEventName, [ref]$createdNew, $evtSec)
+if (-not $createdNew) {
+    if (-not $Tray) { [void]$ShowEvent.Set() }
     exit
 }
 
@@ -124,6 +155,7 @@ function Get-Settings {
             if ($j.Mode -in @('standart', 'liste', 'kapali'))        { $s.Mode = $j.Mode }
             if ($j.TestUrl)                                          { $s.TestUrl = [string]$j.TestUrl }
             if ($j.Dns -and $DnsOptions.Contains([string]$j.Dns))   { $s.Dns = [string]$j.Dns }
+            if ($j.TrayHintShown)                                    { $s.TrayHintShown = $true }
             # Şifreli DNS açılmadan önceki özgün ağ ayarları (geri yükleme için).
             if ($j.DnsBackup)                                        { $s.DnsBackup = @($j.DnsBackup) }
             if ($j.Methods) {
@@ -457,6 +489,33 @@ function Get-ServiceState {
 }
 
 # ---------------------------------------------------------------------------
+# Windows açılışında sistem tepsisinde başlatma
+# ---------------------------------------------------------------------------
+# Panel yönetici yetkisi istediği için Başlangıç klasörü her açılışta izin sorardı; zamanlanmış görev sormaz.
+function Test-AutoStart {
+    $t = Get-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue
+    # Klasör taşındıysa görev eski yolu gösterir; kapalı say ki yeniden işaretlenince düzelsin.
+    return [bool]($t -and ([string]$t.Actions[0].Arguments).IndexOf("`"$ScriptPath`"", [StringComparison]::OrdinalIgnoreCase) -ge 0)
+}
+
+function Enable-AutoStart {
+    $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $action = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') `
+        -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$ScriptPath`" -Tray" -WorkingDirectory $Root
+    $trigger   = New-ScheduledTaskTrigger -AtLogOn -User $user
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
+    $options   = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
+    Register-ScheduledTask -TaskName $TaskName -TaskPath '\' -Action $action -Trigger $trigger -Principal $principal `
+        -Settings $options -Description 'GoodbyeDPI Türkiye Paneli''ni oturum açılışında sistem tepsisinde başlatır.' -Force | Out-Null
+}
+
+function Disable-AutoStart {
+    if (Get-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $TaskName -TaskPath '\' -Confirm:$false
+    }
+}
+
+# ---------------------------------------------------------------------------
 # Strateji testi yardımcıları
 # ---------------------------------------------------------------------------
 function Wait-WithUi([int]$Ms) {
@@ -581,6 +640,72 @@ $lblVer.TextAlign = 'TopRight'
 $lblVer.ForeColor = [Drawing.Color]::Gray
 $form.Controls.AddRange(@($grpMode, $grpSet, $grpTest, $btnShortcut, $btnUninstall, $lblVer))
 
+# --- Sistem tepsisi ---
+# Panelin simgesinin sağ altına durum rengini gösteren bir nokta çizer.
+function New-TrayIcon([Drawing.Color]$Color) {
+    $bmp = New-Object Drawing.Bitmap(32, 32)
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = 'AntiAlias'
+    if ($form.Icon) { $g.DrawIcon($form.Icon, (New-Object Drawing.Rectangle(0, 0, 32, 32))) }
+    $brush = New-Object Drawing.SolidBrush($Color)
+    $g.FillEllipse([Drawing.Brushes]::White, 12, 12, 20, 20)
+    $g.FillEllipse($brush, 14, 14, 16, 16)
+    $brush.Dispose(); $g.Dispose()
+    return [Drawing.Icon]::FromHandle($bmp.GetHicon())
+}
+
+$TrayIcons = @{
+    standart = New-TrayIcon ([Drawing.Color]::FromArgb(22, 163, 74))
+    liste    = New-TrayIcon ([Drawing.Color]::FromArgb(37, 99, 235))
+    kapali   = New-TrayIcon ([Drawing.Color]::FromArgb(120, 120, 120))
+    sorun    = New-TrayIcon ([Drawing.Color]::FromArgb(234, 88, 12))
+}
+
+$trayMenu = New-Object Windows.Forms.ContextMenuStrip
+$miStatus = New-Object Windows.Forms.ToolStripMenuItem('GoodbyeDPI')
+$miStatus.Enabled = $false
+$miStd   = New-Object Windows.Forms.ToolStripMenuItem('Standart (tüm siteler)')
+$miList  = New-Object Windows.Forms.ToolStripMenuItem('Güvenli Liste (sadece listedekiler)')
+$miOff   = New-Object Windows.Forms.ToolStripMenuItem('Kapat')
+$miPanel = New-Object Windows.Forms.ToolStripMenuItem('Paneli Aç')
+$miPanel.Font = $fontBold
+$miAuto  = New-Object Windows.Forms.ToolStripMenuItem('Windows açılınca tepside başlat')
+$miExit  = New-Object Windows.Forms.ToolStripMenuItem('Panelden Çık (seçili mod çalışmaya devam eder)')
+$trayMenu.Items.AddRange([Windows.Forms.ToolStripItem[]]@(
+    $miStatus, (New-Object Windows.Forms.ToolStripSeparator),
+    $miStd, $miList, $miOff, (New-Object Windows.Forms.ToolStripSeparator),
+    $miPanel, $miAuto, (New-Object Windows.Forms.ToolStripSeparator), $miExit))
+
+$trayIcon = New-Object Windows.Forms.NotifyIcon
+$trayIcon.Icon = $TrayIcons.kapali
+$trayIcon.Text = 'GoodbyeDPI'
+$trayIcon.ContextMenuStrip = $trayMenu
+
+$script:ActiveMode = ''
+$script:Quitting   = $false
+
+function Show-Panel {
+    $form.Show()
+    if ($form.WindowState -eq 'Minimized') { $form.WindowState = 'Normal' }
+    # Başka bir pencerenin arkasında kalmaması için kısa süreliğine en üste al.
+    $form.TopMost = $true
+    $form.Activate()
+    $form.TopMost = $false
+}
+
+function Show-TrayTip([string]$Text) {
+    $trayIcon.ShowBalloonTip(3000, 'GoodbyeDPI', $Text, 'Info')
+}
+
+function Set-ModeFromTray([string]$Mode) {
+    if ($script:IsBusy) { return }
+    Set-Mode $Mode
+    # Hata olduysa Set-Mode zaten mesaj gösterdi.
+    if ($script:ActiveMode -eq $Mode) {
+        Show-TrayTip (@{ standart = 'Standart mod açık.'; liste = 'Güvenli Liste modu açık.'; kapali = 'DPI atlatma kapatıldı.' }[$Mode])
+    }
+}
+
 $script:Loading = $false
 
 function Write-Log([string]$Text) {
@@ -596,10 +721,13 @@ function Set-Busy([bool]$Busy) {
         $c.Enabled = -not $Busy
     }
     $form.UseWaitCursor = $Busy
+    foreach ($mi in @($miStd, $miList, $miOff, $miAuto, $miExit)) { $mi.Enabled = -not $Busy }
+    if ($Busy) { $trayIcon.Text = 'GoodbyeDPI: işlem sürüyor...' }
     [Windows.Forms.Application]::DoEvents()
 }
 
 function Show-Error([string]$Text) {
+    if (-not $form.Visible) { Show-Panel }
     [void][Windows.Forms.MessageBox]::Show($form, $Text, $AppTitle, 'OK', 'Error')
 }
 
@@ -641,6 +769,20 @@ function Update-Status {
     $btnList.BackColor = if ($active -eq 'liste')    { $colorOn } else { $colorOff }
     $btnOff.BackColor  = if ($active -eq 'kapali')   { $colorOn } else { $colorOff }
     Update-ListButton
+
+    $script:ActiveMode = $active
+    $miStd.Checked  = $active -eq 'standart'
+    $miList.Checked = $active -eq 'liste'
+    $miOff.Checked  = $active -eq 'kapali'
+    $short = switch ($active) {
+        'standart' { 'Standart mod açık' }
+        'liste'    { 'Güvenli Liste modu açık' }
+        'kapali'   { 'Kapalı' }
+        default    { if ($st.Running) { 'Başka bir servis çalışıyor' } else { 'Servis durmuş' } }
+    }
+    $miStatus.Text = "Durum: $short"
+    $trayIcon.Text = "GoodbyeDPI: $short"
+    $trayIcon.Icon = $TrayIcons[$(if ($active) { $active } else { 'sorun' })]
 }
 
 function Update-MethodUi {
@@ -670,7 +812,7 @@ function Set-Mode([string]$Mode) {
     }
     if ($Mode -eq 'kaldir') {
         $r = [Windows.Forms.MessageBox]::Show($form,
-            "GoodbyeDPI servisi ve WinDivert sürücüsü bilgisayardan tamamen silinecek.`n" +
+            "GoodbyeDPI servisi, WinDivert sürücüsü ve panelin Windows açılışında başlatma görevi silinecek.`n" +
             "Ayarlarınız ve güvenli listeniz korunur; tekrar bir mod seçtiğinizde servis yeniden kurulur.`n`nDevam edilsin mi?",
             $AppTitle, 'YesNo', 'Warning')
         if ($r -ne 'Yes') { return }
@@ -679,7 +821,7 @@ function Set-Mode([string]$Mode) {
     try {
         switch ($Mode) {
             'kapali' { Stop-GdpiService }
-            'kaldir' { Restore-SystemDns; Remove-GdpiService -Drivers }
+            'kaldir' { Restore-SystemDns; Remove-GdpiService -Drivers; Disable-AutoStart }
             default  { Install-GdpiService $Mode }
         }
         $Settings.Mode = if ($Mode -eq 'kaldir') { 'kapali' } else { $Mode }
@@ -926,7 +1068,57 @@ $btnShortcut.add_Click({
 
 $form.add_FormClosing({
     param($sender, $e)
-    if ($script:IsBusy) { $e.Cancel = $true }
+    if ($script:IsBusy) { $e.Cancel = $true; return }
+    # X düğmesi paneli kapatmaz, sistem tepsisine gizler. Windows kapanırken engel olunmaz.
+    if (-not $script:Quitting -and $e.CloseReason -eq 'UserClosing') {
+        $e.Cancel = $true
+        $form.Hide()
+        if (-not $Settings.TrayHintShown) {
+            Show-TrayTip 'Panel burada çalışmaya devam ediyor. Modu değiştirmek için simgeye tıklayın.'
+            $Settings.TrayHintShown = $true
+            try { Save-Settings } catch { }
+        }
+    }
+})
+
+$miStd.add_Click({   Set-ModeFromTray 'standart' })
+$miList.add_Click({  Set-ModeFromTray 'liste' })
+$miOff.add_Click({   Set-ModeFromTray 'kapali' })
+$miPanel.add_Click({ Show-Panel })
+$miAuto.add_Click({
+    try {
+        if (Test-AutoStart) { Disable-AutoStart } else { Enable-AutoStart }
+    } catch { Show-Error $_.Exception.Message }
+})
+$miExit.add_Click({
+    if ($script:IsBusy) { return }
+    $script:Quitting = $true
+    $trayIcon.Visible = $false
+    [Windows.Forms.Application]::ExitThread()
+})
+$trayMenu.add_Opening({
+    if ($script:IsBusy) { return }
+    try { Update-Status; $miAuto.Checked = Test-AutoStart } catch { }
+})
+# Sol tıklama da sağ tıklama gibi menüyü açsın. Show() kullanılırsa menü dışarı tıklayınca kapanmıyor;
+# NotifyIcon'un kendi iç yöntemi bunu doğru yapar.
+$showTrayMenu = [Windows.Forms.NotifyIcon].GetMethod('ShowContextMenu', [Reflection.BindingFlags]'Instance, NonPublic')
+$trayIcon.add_MouseUp({
+    param($sender, $e)
+    if ($e.Button -eq 'Left') { [void]$showTrayMenu.Invoke($trayIcon, $null) }
+})
+
+# Kısayola yeniden tıklandığında (başka bir kopya olayı tetikler) pencereyi göster.
+$showTimer = New-Object Windows.Forms.Timer
+$showTimer.Interval = 300
+$showTimer.add_Tick({ if ($ShowEvent.WaitOne(0)) { Show-Panel } })
+
+# Servis panel dışından değişirse simge de güncellensin.
+$statusTimer = New-Object Windows.Forms.Timer
+$statusTimer.Interval = 15000
+$statusTimer.add_Tick({
+    if ($script:IsBusy) { return }
+    try { Update-Status } catch { }
 })
 
 $form.add_Shown({
@@ -948,4 +1140,16 @@ if ($FirstRun) {
 
 Update-MethodUi
 Update-Status
-[void]$form.ShowDialog()
+$trayIcon.Visible = $true
+$showTimer.Start()
+$statusTimer.Start()
+try {
+    if (-not $Tray) { $form.Show(); $form.Activate() }
+    [Windows.Forms.Application]::Run()
+} finally {
+    $showTimer.Stop()
+    $statusTimer.Stop()
+    $trayIcon.Visible = $false
+    $trayIcon.Dispose()
+    $ShowEvent.Dispose()
+}
