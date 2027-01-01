@@ -14,7 +14,9 @@ MODLAR
 - Standart      : DPI atlatma bütün sitelere uygulanır.
 - Güvenli Liste : DPI atlatma yalnızca listedeki sitelere uygulanır.
                   Listeyi "Güvenli Listeyi Yönet" düğmesiyle düzenleyin.
-- Kapat         : DPI atlatma durur, bilgisayar açılışında da başlamaz.
+- Kapat         : DPI atlatma ve WinDivert sürücüsü durur, bilgisayar
+                  açılışında da başlamaz. PS Remote Play çöküyorsa önce
+                  buna basın; yeniden başlatmak gerekmez.
 
 Seçtiğiniz mod kalıcıdır: bilgisayar yeniden başlayınca aynı modla çalışır.
 

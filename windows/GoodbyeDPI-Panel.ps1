@@ -852,6 +852,9 @@ function Start-StrategyTest {
             Write-Log 'Servis yeniden başlatılıyor...'
             & sc.exe start $ServiceName | Out-Null
             Wait-WithUi 1000
+        } else {
+            # Test öncesinde kapalıydı; testin yüklediği WinDivert sürücüsünü de geride bırakma.
+            Stop-WinDivertDriver
         }
         Set-Busy $false
         Update-Status
