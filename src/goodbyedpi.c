@@ -20,6 +20,7 @@
 #include "ttltrack.h"
 #include "blackwhitelist.h"
 #include "fakepackets.h"
+#include "tcpsplit.h"
 
 // My mingw installation does not load inet_pton definition for some reason
 WINSOCK_API_LINKAGE INT WSAAPI inet_pton(INT Family, LPCSTR pStringBuf, PVOID pAddr);
@@ -189,6 +190,7 @@ static struct option long_options[] = {
     {"blacklist",   required_argument, 0,  'b' },
     {"allow-no-sni",no_argument,       0,  ']' },
     {"frag-by-sni", no_argument,       0,  '>' },
+    {"frag-mid-sni",no_argument,       0,  '<' },
     {"ip-id",       required_argument, 0,  'i' },
     {"set-ttl",     required_argument, 0,  '$' },
     {"min-ttl",     required_argument, 0,  '[' },
@@ -197,6 +199,8 @@ static struct option long_options[] = {
     {"wrong-seq",   no_argument,       0,  ')' },
     {"native-frag", no_argument,       0,  '*' },
     {"reverse-frag",no_argument,       0,  '(' },
+    {"seqovl",      required_argument, 0,  '~' },
+    {"seqovl-same", no_argument,       0,  '=' },
     {"max-payload", optional_argument, 0,  '|' },
     {"fake-from-hex", required_argument, 0,  'u' },
     {"fake-with-sni", required_argument, 0,  '}' },
@@ -587,6 +591,47 @@ static void send_native_fragment(HANDLE w_filter, WINDIVERT_ADDRESS addr,
     //printf("Sent native fragment of %d size (step%d)\n", packetLen, step);
 }
 
+/** Split the packet in two parts and send them in the reversed order,
+ * with the second part overlapping the end of the first one.
+ *
+ * Returns FALSE if nothing has been sent and the packet should be handled
+ * in the usual way.
+ */
+static BOOL send_overlapped_fragments(HANDLE w_filter, WINDIVERT_ADDRESS addr,
+                        const char *packet, UINT packetLen, UINT packet_dataLen,
+                        int packet_v6, PWINDIVERT_TCPHDR ppTcpHdr,
+                        unsigned int fragment_size, unsigned int overlap,
+                        enum seqovl_fill_e fill) {
+    char first[MAX_PACKET_SIZE];
+    char second[MAX_PACKET_SIZE];
+    const UINT header_len = packetLen - packet_dataLen;
+    const UINT tcp_offset = (UINT)((const char*)ppTcpHdr - packet);
+    UINT first_len, second_len;
+
+    if (!fragment_size || overlap >= fragment_size)
+        return FALSE;
+
+    second_len = tcp_build_segment(second, sizeof(second), packet, packetLen,
+                                   tcp_offset, header_len, packet_v6,
+                                   fragment_size, packet_dataLen, overlap, fill);
+    first_len = tcp_build_segment(first, sizeof(first), packet, packetLen,
+                                  tcp_offset, header_len, packet_v6,
+                                  0, fragment_size, 0, fill);
+    if (!first_len || !second_len)
+        return FALSE;
+
+    addr.IPChecksum = 0;
+    addr.TCPChecksum = 0;
+    WinDivertHelperCalcChecksums(second, second_len, &addr, 0);
+    WinDivertSend(w_filter, second, second_len, NULL, &addr);
+
+    addr.IPChecksum = 0;
+    addr.TCPChecksum = 0;
+    WinDivertHelperCalcChecksums(first, first_len, &addr, 0);
+    WinDivertSend(w_filter, first, first_len, NULL, &addr);
+    return TRUE;
+}
+
 int main(int argc, char *argv[]) {
     static enum packet_type_e {
         unknown,
@@ -623,6 +668,7 @@ int main(int argc, char *argv[]) {
         do_dns_verb = 0, do_tcp_verb = 0, do_blacklist = 0,
         do_allow_no_sni = 0,
         do_fragment_by_sni = 0,
+        do_fragment_mid_sni = 0,
         do_fake_packet = 0,
         do_auto_ttl = 0,
         do_wrong_chksum = 0,
@@ -631,6 +677,8 @@ int main(int argc, char *argv[]) {
     unsigned int http_fragment_size = 0;
     unsigned int https_fragment_size = 0;
     unsigned int current_fragment_size = 0;
+    unsigned int seqovl_size = 0;
+    enum seqovl_fill_e seqovl_fill = SEQOVL_FILL_ZERO;
     unsigned short max_payload_size = 0;
     BYTE should_send_fake = 0;
     BYTE ttl_of_fake_packet = 0;
@@ -884,6 +932,10 @@ int main(int argc, char *argv[]) {
             case '>': // --frag-by-sni
                 do_fragment_by_sni = 1;
                 break;
+            case '<': // --frag-mid-sni
+                do_fragment_by_sni = 1;
+                do_fragment_mid_sni = 1;
+                break;
             case '$': // --set-ttl
                 do_auto_ttl = auto_ttl_1 = auto_ttl_2 = auto_ttl_max = 0;
                 do_fake_packet = 1;
@@ -946,6 +998,16 @@ int main(int argc, char *argv[]) {
                 do_fragment_http_persistent = 1;
                 do_fragment_http_persistent_nowait = 1;
                 break;
+            case '~': // --seqovl
+                seqovl_size = atousi(optarg, "Sequence overlap parameter error!");
+                do_reverse_frag = 1;
+                do_native_frag = 1;
+                do_fragment_http_persistent = 1;
+                do_fragment_http_persistent_nowait = 1;
+                break;
+            case '=': // --seqovl-same
+                seqovl_fill = SEQOVL_FILL_SAME;
+                break;
             case '|': // --max-payload
                 if (!optarg && argv[optind] && argv[optind][0] != '-')
                     optarg = argv[optind];
@@ -1006,6 +1068,8 @@ int main(int argc, char *argv[]) {
                 "                          This option can be supplied multiple times.\n"
                 " --allow-no-sni           perform circumvention if TLS SNI can't be detected with --blacklist enabled.\n"
                 " --frag-by-sni            if SNI is detected in TLS packet, fragment the packet right before SNI value.\n"
+                " --frag-mid-sni           if SNI is detected in TLS packet, fragment the packet in the middle of\n"
+                "                          the domain name (dis|cord.com).\n"
                 " --set-ttl     <value>    activate Fake Request Mode and send it with supplied TTL value.\n"
                 "                          DANGEROUS! May break websites in unexpected ways. Use with care (or --blacklist).\n"
                 " --auto-ttl    [a1-a2-m]  activate Fake Request Mode, automatically detect TTL and decrease\n"
@@ -1026,6 +1090,13 @@ int main(int argc, char *argv[]) {
                 " --reverse-frag           fragment (split) the packets just as --native-frag, but send them in the\n"
                 "                          reversed order. Works with the websites which could not handle segmented\n"
                 "                          HTTPS TLS ClientHello (because they receive the TCP flow \"combined\").\n"
+                " --seqovl      <value>    enables --reverse-frag and prepends the second HTTPS fragment, which is sent\n"
+                "                          first, with [value] zero bytes overlapping the first fragment. The server\n"
+                "                          replaces them with the real data, but DPI may fail to reassemble it.\n"
+                "                          Should be less than HTTPS fragment size. Use -e 2 --seqovl 1 to start with.\n"
+                "                          Does not work with Windows-based servers, see --seqovl-same.\n"
+                " --seqovl-same            fill the overlap with the real data instead of zero bytes.\n"
+                "                          Compatible with any server, but may be less effective.\n"
                 " --fake-from-hex <value>  Load fake packets for Fake Request Mode from HEX values (like 1234abcDEF).\n"
                 "                          This option can be supplied multiple times, in this case each fake packet\n"
                 "                          would be sent on every request in the command line argument order.\n"
@@ -1098,7 +1169,9 @@ int main(int argc, char *argv[]) {
            "Fake requests, wrong SEQ/ACK: %d\n"     /* 19 */
            "Fake requests, custom payloads: %d\n"   /* 20 */
            "Fake requests, resend: %d\n"            /* 21 */
-           "Max payload size: %hu\n",               /* 22 */
+           "Max payload size: %hu\n"                /* 22 */
+           "Fragment in the middle of SNI: %d\n"     /* 23 */
+           "Sequence overlap: %u (%s)\n",           /* 24 */
            do_passivedpi, do_block_quic,                          /* 1 */
            (do_fragment_http ? http_fragment_size : 0),           /* 2 */
            (do_fragment_http_persistent ? http_fragment_size : 0),/* 3 */
@@ -1122,7 +1195,9 @@ int main(int argc, char *argv[]) {
            do_wrong_seq,    /* 19 */
            fakes_count,     /* 20 */
            fakes_resend,    /* 21 */
-           max_payload_size /* 22 */
+           max_payload_size,    /* 22 */
+           do_fragment_mid_sni, /* 23 */
+           seqovl_size, seqovl_fill == SEQOVL_FILL_SAME ? "same data" : "zero" /* 24 */
           );
 
     if (do_fragment_http && http_fragment_size > 2 && !do_native_frag) {
@@ -1134,6 +1209,12 @@ int main(int argc, char *argv[]) {
     if (do_native_frag && !(do_fragment_http || do_fragment_https)) {
         puts("\nERROR: Native fragmentation is enabled but fragment sizes are not set.\n"
              "Fragmentation has no effect.");
+        die();
+    }
+
+    if (seqovl_size && (!do_fragment_https || seqovl_size >= https_fragment_size)) {
+        puts("\nERROR: --seqovl requires HTTPS fragmentation (-e) with the size "
+             "greater than the overlap.");
         die();
     }
 
@@ -1429,9 +1510,19 @@ int main(int argc, char *argv[]) {
                     else if (do_fragment_https && ppTcpHdr->DstPort != htons(80)) {
                         if (do_fragment_by_sni && sni_ok) {
                             current_fragment_size = (void*)host_addr - packet_data;
+                            if (do_fragment_mid_sni)
+                                current_fragment_size += host_middle_offset(host_addr, host_len);
                         } else {
                             current_fragment_size = https_fragment_size;
                         }
+                    }
+
+                    if (seqovl_size && ppTcpHdr->DstPort != htons(80) &&
+                        send_overlapped_fragments(w_filter, addr, packet, packetLen,
+                                            packet_dataLen, packet_v6, ppTcpHdr,
+                                            current_fragment_size, seqovl_size, seqovl_fill))
+                    {
+                        continue;
                     }
 
                     if (current_fragment_size) {
