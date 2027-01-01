@@ -9,6 +9,10 @@ windows/ayarlar.json
 windows/guvenli_liste.txt
 windows/panel-gunluk.txt
 
+# Hat testi: derlenen motor ve test sonucu
+tests/bin/
+tests/hat-testi-sonuc.txt
+
 # macOS build outputs
 macos/bin/
 macos/third_party/byedpi/

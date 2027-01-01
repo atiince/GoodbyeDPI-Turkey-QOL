@@ -152,6 +152,7 @@ Bu depo [cagritaskn/GoodbyeDPI-Turkey](https://github.com/cagritaskn/GoodbyeDPI-
 - `windows/KAYNAK-KODLARI.txt`: sürüm paketindeki programların lisansları ve kaynak kod adresleri
 - `src/tcpsplit.c`, `src/tcpsplit.h`: TCP parçalarını örtüştürerek (`--seqovl`) ve site adının ortasından (`--frag-mid-sni`) bölme
 - `tests/test_tcpsplit.c`: bölme kodunun çevrimdışı testi
+- `tests/hat-testi.ps1`, `tests/hat-testi.cmd`: yöntemleri gerçek bağlantıda deneyen geliştirici testi
 - `windows/panel.png`: bu sayfadaki ekran görüntüsü
 
 **Bu fork'ta değiştirilen dosyalar:**
