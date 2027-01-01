@@ -29,12 +29,15 @@ görev çubuğuna sürükleyin). Simgeye tıklayıp modu doğrudan değiştirin.
 - "Panelden Çık" yalnızca paneli kapatır, seçili mod çalışmaya devam eder.
 
 HANGİ YÖNTEM?
-"Strateji Testi" bölümünde "Testi Başlat" düğmesine basın. Panel bütün
-yöntemleri dener ve sizde çalışanları gösterir.
+İnternet sağlayıcınızı seçip "Otomatik Bul" düğmesine basın. Panel
+yöntemleri dener, sizde çalışanı bulup kaydeder (en fazla 3-4 dakika).
+Yöntemi elle seçmek için sağ alttaki "Gelişmiş" düğmesine basın.
+Hiçbir yöntem çalışmazsa Gelişmiş bölümündeki "Raporu Kopyala" ile sonucu
+GitHub sayfamızda paylaşın; IP adresiniz rapora yazılmaz.
 
 DNS
-"DNS" listesinden alan adlarını çözecek sunucuyu seçin. Siteler geç
-açılıyorsa (strateji testinde süreler yüksekse) farklı bir DNS deneyin.
+"Gelişmiş" bölümündeki "DNS" listesinden alan adlarını çözecek sunucuyu
+seçin. Siteler geç açılıyorsa farklı bir DNS deneyin.
 - Yandex / Quad9          : GoodbyeDPI yönlendirir, Windows ayarlarına
                              dokunulmaz.
 - Cloudflare / Google      : Windows 11'in şifreli DNS'i kullanılır. Windows

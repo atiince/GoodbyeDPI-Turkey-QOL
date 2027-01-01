@@ -23,15 +23,14 @@ Kaspersky'i GoodbyeDPI ZIP dosyasının indirme işlemi sırasında devre dış�
 
 # GoodbyeDPI Türkiye QOL — Grafik Arayüzlü Kullanım
 
-Bu depo, [cagritaskn/GoodbyeDPI-Turkey](https://github.com/cagritaskn/GoodbyeDPI-Turkey) projesinin **QOL (kullanım kolaylığı)** fork'udur. GoodbyeDPI'ın kendisi değişmedi; üzerine, `.cmd` dosyalarıyla uğraşmadan her şeyi tek pencereden yönetebileceğiniz bir **kontrol paneli** eklendi.
+Bu depo, [cagritaskn/GoodbyeDPI-Turkey](https://github.com/cagritaskn/GoodbyeDPI-Turkey) projesinin **QOL (kullanım kolaylığı)** fork'udur. `.cmd` dosyalarıyla uğraşmadan her şeyi tek pencereden yönetebileceğiniz bir **kontrol paneli** ve motora yeni DPI atlatma yöntemleri eklendi.
 
 **Bu fork'ta neler var:**
 - Masaüstü kısayolundan açılan Türkçe bir panel
 - Saatin yanındaki **sistem tepsisi simgesinden** pencere açmadan hızlı kontrol
 - **Standart** (tüm siteler) ve **Güvenli Liste** (sadece seçtiğiniz siteler) modları
 - Tek tıkla **Kapat** ve gerektiğinde **Tamamen Kaldır**
-- İnternet sağlayıcınıza göre yöntem seçimi; seçimleriniz kaydedilir
-- Hangi yöntemin sizde çalıştığını bulan **Strateji Testi**
+- Bağlantınızda çalışan yöntemi tek düğmeyle bulup kaydeden **Otomatik Bul**
 - Bilgisayar yeniden başladığında son seçtiğiniz modla otomatik çalışma
 
 ## 1. Kurulum
@@ -82,17 +81,33 @@ Panel açıkken saatin yanında bir simgesi olur. Simgeye tıkladığınızda a�
 4. **Discord varsayılanları ekle** düğmesi Discord'un çalışması için gereken adresleri listeye ekler.
 5. **Kaydet**'e basın. Güvenli Liste modu açıksa yeni liste hemen uygulanır.
 
-### İnternet sağlayıcı ve yöntem
+### Otomatik Bul: çalışan yöntemi bulma
 
-- **İnternet sağlayıcı** listesinden kendi sağlayıcınızı seçin.
-- **Yöntem** listesi, bu projedeki `.cmd` dosyalarının kullandığı yöntemlerin aynısıdır (Varsayılan ve Alternatif 1–6).
-- Her sağlayıcı için seçtiğiniz yöntem ayrı kaydedilir. Örneğin evde ve işte farklı sağlayıcı kullanıyorsanız, sağlayıcıyı değiştirmeniz yeterli olur.
-- Servis çalışırken yöntemi değiştirirseniz yeni yöntem hemen uygulanır. Servis kapalıysa bir sonraki mod seçiminizde uygulanır.
-- Kırmızı **"Bu yöntem DNS yönlendirmesi yapmaz"** uyarısını görürseniz DNS olarak Cloudflare veya Google'ı (şifreli) seçin ya da Windows ağ ayarlarından DNS sunucunuzu kendiniz değiştirin. Uyarı yoksa ek bir şey yapmanıza gerek yoktur.
+DPI engelini aşmanın birden çok yöntemi vardır ve hangisinin çalıştığı internet sağlayıcınıza göre değişir. Panel bunu sizin yerinize bulur:
+
+1. **İnternet sağlayıcı** listesinden kendi sağlayıcınızı seçin.
+2. **Otomatik Bul**'a basın ve onaylayın.
+3. Panel önce hangi adreslerin engelli olduğuna bakar, sonra yöntemleri sırayla dener. Engelli adreslerin hepsini açan ve diğer siteleri bozmayan ilk yöntemi kaydeder.
+4. Bir mod açıksa yeni yöntem hemen uygulanır. Kapalıysa Standart modu açmak isteyip istemediğinizi sorar.
+
+Çoğu zaman 1 dakikadan kısa sürer, en fazla 3–4 dakika. Bulunan yöntem sağlayıcı başına ayrı kaydedilir; evde ve işte farklı sağlayıcı kullanıyorsanız sağlayıcıyı değiştirmeniz yeterli olur.
+
+> [!NOTE]
+> Deneme sırasında GoodbyeDPI kısa süreliğine durdurulur ve engelli siteler açılmaz. PS Remote Play açıksa panel denemeyi başlatmaz, çünkü deneme onu çökertir.
+
+### Gelişmiş bölümü
+
+Sağ alttaki **Gelişmiş** düğmesi elle ayarları açar. Otomatik Bul sizde çalışıyorsa buraya girmeniz gerekmez.
+
+- **Yöntem:** Yöntemi elle seçer. Servis çalışıyorsa hemen uygulanır. "Varsayılan" ve "Alternatif 1–6", `.cmd` dosyalarındaki yöntemlerin aynısıdır.
+- **DNS:** Aşağıda anlatılmıştır. Kırmızı **"Bu yöntem DNS yönlendirmesi yapmaz"** uyarısını görürseniz DNS olarak Cloudflare veya Google'ı (şifreli) seçin.
+- **Test adresi:** Açılmayan başka bir site varsa adresini yazın; denemelere o da eklenir.
+- **Tüm Yöntemleri Dene:** İlk uygun yöntemde durmaz, hepsini dener ve sonuçlarını listeler.
+- **Raporu Kopyala:** Sonuçları panoya kopyalar. Sağlayıcınızda hiçbir yöntem çalışmıyorsa [GitHub'da paylaşın](https://github.com/atiince/GoodbyeDPI-Turkey-QOL/issues). IP adresiniz ve kendi yazdığınız test adresi rapora girmez.
 
 ### DNS seçimi
 
-Alan adlarını hangi sunucunun çözeceğini **DNS** listesinden seçebilirsiniz. Siteler geç açılıyorsa veya strateji testinde süreler yüksek çıkıyorsa başka bir DNS deneyin; en hızlısı bağlantınıza göre değişir.
+Alan adlarını hangi sunucunun çözeceğini **Gelişmiş** bölümündeki **DNS** listesinden seçebilirsiniz. Siteler geç açılıyorsa başka bir DNS deneyin; en hızlısı bağlantınıza göre değişir.
 
 | DNS | Nasıl çalışır | Windows ayarı |
 |---|---|---|
@@ -103,25 +118,13 @@ Alan adlarını hangi sunucunun çözeceğini **DNS** listesinden seçebilirsini
 > [!NOTE]
 > Cloudflare (`1.1.1.1`) ve Google (`8.8.8.8`) yalnızca standart 53 portunda çalışır. İnternet sağlayıcıları bu porttaki sorgulara müdahale ettiği için bu iki sunucu ancak şifreli olarak kullanılabilir; bu yüzden Windows 11 gerektirir. DNS yalnızca bir sitenin **ilk açılışındaki** adres çözme süresini etkiler; oyun içi veya sesli sohbetteki pingi değiştirmez.
 
-### Strateji Testi: hangi yöntem sizde çalışıyor?
-
-Hangi yöntemi seçeceğinizi bilmiyorsanız:
-
-1. **Test adresi** kutusuna engelli bir sitenin adresini yazın (varsayılan: `https://discord.com`). Adres `https://` ile başlamalı.
-2. **Testi Başlat**'a basın ve onaylayın.
-3. Panel önce siteyi DPI atlatma **olmadan** dener, sonra her yöntemi tek tek dener ve sonuçları kutuda gösterir. Test 1–2 dakika sürebilir.
-4. Sonunda en hızlı çalışan yöntemi seçmek isteyip istemediğinizi sorar. **Evet** derseniz o yöntem seçili sağlayıcınız için kaydedilir.
-
-> [!NOTE]
-> Test sırasında GoodbyeDPI servisi kısa süreliğine durdurulur, test bitince eski haline döner. Sonuçlar ağın o anki durumuna göre küçük farklılıklar gösterebilir. Emin olmak için testi birkaç kez tekrarlayabilirsiniz. Site atlatma olmadan da açılıyorsa test anlamlı sonuç veremez; panel bunu size söyler.
-
 ### Tamamen kaldırma
 
 Pencerenin altındaki **Tamamen Kaldır** düğmesi GoodbyeDPI servisini, WinDivert sürücüsünü ve varsa panelin Windows açılışında başlatma görevini bilgisayardan siler. Ayarlarınız ve güvenli listeniz silinmez; tekrar bir mod seçtiğinizde servis yeniden kurulur. GoodbyeDPI'ı bilgisayarınızdan tamamen kaldırmak istiyorsanız önce bu düğmeye basın, tepsi menüsünden **Panelden Çık**'ı seçin, sonra klasörü silin.
 
 ### Diğer
 
-- **Masaüstü kısayolunu yeniden oluştur:** Kısayolu yanlışlıkla sildiyseniz geri getirir.
+- **Masaüstü kısayolu oluştur:** Kısayolu yanlışlıkla sildiyseniz geri getirir.
 - **Klasörü taşıdıysanız** paneli yeni konumdaki `GoodbyeDPI-Panel.cmd` ile açın, kısayolu yeniden oluşturun ve modu yeniden seçin. Tepside başlatmayı kullanıyorsanız onu da yeniden işaretleyin.
 - Ayarlar `ayarlar.json`, güvenli liste `guvenli_liste.txt` dosyasında, panelle aynı klasörde tutulur.
 
@@ -132,8 +135,8 @@ Pencerenin altındaki **Tamamen Kaldır** düğmesi GoodbyeDPI servisini, WinDiv
 | Panel açılmıyor | `GoodbyeDPI-Panel.cmd` dosyasına çift tıklayın ve yönetici izni sorusuna **Evet** deyin. |
 | "goodbyedpi.exe bulunamadı" uyarısı | ZIP'in tamamını çıkardığınızdan emin olun; `x86` ve `x86_64` klasörleri panelle aynı klasörde olmalı. |
 | "Servis çalıştırılamadı" uyarısı | Antivirüs WinDivert sürücüsünü engelliyor olabilir (özellikle Kaspersky, yukarıdaki nota bakın). Klasörü antivirüsün dışlamalarına ekleyin. |
-| Durum "ÇALIŞIYOR" ama site açılmıyor | **Strateji Testi** ile sizde çalışan yöntemi bulun. Güvenli Liste modundaysanız sitenin listede olduğundan emin olun. |
-| Durum kırmızı "DURMUŞ" | Modu yeniden seçin. Sorun devam ederse Strateji Testi ile başka bir yöntem deneyin. |
+| Durum "ÇALIŞIYOR" ama site açılmıyor | **Otomatik Bul** ile sizde çalışan yöntemi bulun. Güvenli Liste modundaysanız sitenin listede olduğundan emin olun. |
+| Durum kırmızı "DURMUŞ" | Modu yeniden seçin. Sorun devam ederse **Otomatik Bul**'u çalıştırın. |
 | DNS Cloudflare/Google iken otel, kafe gibi giriş sayfalı bir Wi-Fi'da internet yok | Şifreli DNS giriş sayfasının açılmasını engelleyebilir. **Kapat**'a basın, Wi-Fi'a giriş yapın, sonra modu yeniden seçin. |
 | PS Remote Play gibi bir uygulama açılırken çöküyor | GoodbyeDPI'ın kullandığı WinDivert sürücüsü yüklüyken bazı uygulamalar çöker. **Kapat**'a basın: Kapat sürücüyü de durdurur, bilgisayarı yeniden başlatmanız gerekmez. |
 

@@ -7,7 +7,7 @@
       - Güvenli Liste modu : yalnızca listedeki adreslere (ve alt alan adlarına) uygulanır
       - Kapat              : servis ve WinDivert sürücüsü kaldırılır
       - İnternet sağlayıcı ve yöntem seçimi (ayarlar.json içinde saklanır)
-      - Strateji testi     : yöntemleri tek tek deneyip çalışanları listeler
+      - Otomatik Bul       : bu bağlantıda çalışan yöntemi dener, bulur ve kaydeder
       - Sistem tepsisi     : pencere kapatılınca panel saatin yanındaki simgede kalır, mod oradan değiştirilir
 
     -Tray parametresiyle pencere açılmadan, yalnızca sistem tepsisinde başlar.
@@ -101,10 +101,11 @@ Add-Type -AssemblyName System.Net.Http
 [Windows.Forms.Application]::EnableVisualStyles()
 
 # ---------------------------------------------------------------------------
-# Yöntemler (orijinal depodaki .cmd dosyalarıyla birebir aynı parametreler)
+# Yöntemler. 'varsayilan' ve 'alt1'-'alt6' orijinal depodaki .cmd dosyalarıyla birebir aynı parametrelerdir.
 # ---------------------------------------------------------------------------
 # Args: DNS parametreleri hariç. Dns = $true olan yöntemlere seçilen DNS'in yönlendirme parametreleri eklenir
 # (orijinal .cmd dosyalarında bunlar Yandex DNS'e yönlendirir).
+# Seqovl = $true olanlar bu fork'un goodbyedpi.exe'sini gerektirir; eski dosya varsa listede görünmez.
 $Methods = [ordered]@{
     'varsayilan' = @{ Name = 'Varsayılan (-5, TTL 5, DNS yönlendirmeli)';    Args = '-5 --set-ttl 5'; Dns = $true  }
     'alt1'       = @{ Name = 'Alternatif 1 (TTL 3)';                          Args = '--set-ttl 3';    Dns = $false }
@@ -113,7 +114,30 @@ $Methods = [ordered]@{
     'alt4'       = @{ Name = 'Alternatif 4 (-5, DNS yönlendirmeli)';          Args = '-5';             Dns = $true  }
     'alt5'       = @{ Name = 'Alternatif 5 (-9, DNS yönlendirmeli)';          Args = '-9';             Dns = $true  }
     'alt6'       = @{ Name = 'Alternatif 6 (-9)';                             Args = '-9';             Dns = $false }
+    'ters'       = @{ Name = 'Ters sıra (sahte paketsiz)';                    Args = '-f 2 -e 2 --reverse-frag --max-payload'; Dns = $true }
+    'ortusme'    = @{ Name = 'Örtüşmeli ters sıra';                           Args = '-f 2 -e 2 --seqovl 1 --seqovl-same --max-payload'; Dns = $true; Seqovl = $true }
+    'ortusme0'   = @{ Name = 'Örtüşmeli ters sıra (sahte bayt)';              Args = '-f 2 -e 2 --seqovl 1 --max-payload'; Dns = $true; Seqovl = $true }
+    'yanlisseq'  = @{ Name = 'Yanlış sıra numarası (-6)';                     Args = '-6';             Dns = $true  }
+    'ttl5'       = @{ Name = 'Sahte paket (TTL 5)';                           Args = '--set-ttl 5';    Dns = $true  }
+    'ttl6'       = @{ Name = 'Sahte paket (TTL 6)';                           Args = '--set-ttl 6';    Dns = $true  }
+    'bos5'       = @{ Name = 'Boş sahte paket (TTL 5)';                       Args = '--set-ttl 5 --fake-from-hex 00000000'; Dns = $true }
 }
+
+# goodbyedpi.exe örtüşmeli bölmeyi (--seqovl) destekliyor mu? Seçenek adı programın içinde düz metin olarak geçer.
+$HasSeqovl = $false
+if (Test-Path -LiteralPath $ExePath) {
+    try { $HasSeqovl = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($ExePath)).Contains('seqovl') } catch { }
+}
+if (-not $HasSeqovl) {
+    foreach ($k in @($Methods.Keys | Where-Object { $Methods[$_].Seqovl })) { $Methods.Remove($k) }
+}
+
+# Otomatik Bul'un deneme sırası: sahte paket göndermeyen sade yöntemler önce.
+$AutoOrder = @('ters', 'ortusme', 'ortusme0', 'alt5', 'varsayilan', 'yanlisseq', 'alt4', 'ttl5', 'ttl6', 'alt3', 'bos5')
+$CurlPath  = Join-Path $env:SystemRoot 'System32\curl.exe'
+$TestBlocked  = @('discord.com', 'updates.discord.com', 'gateway.discord.gg', 'cdn.discordapp.com', 'www.roblox.com')
+# Yöntemin bozmaması gereken siteler; ilk ikisi Windows sunucusu (örtüşmeye duyarlı olabilir).
+$TestControls = @('www.iis.net', 'login.live.com', 'www.google.com', 'github.com', 'www.sgk.gov.tr', 'www.ziraatbank.com.tr')
 $MethodKeys = @($Methods.Keys)
 
 # DNS seçenekleri.
@@ -517,7 +541,7 @@ function Disable-AutoStart {
 }
 
 # ---------------------------------------------------------------------------
-# Strateji testi yardımcıları
+# Deneme yardımcıları
 # ---------------------------------------------------------------------------
 function Wait-WithUi([int]$Ms) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -580,7 +604,7 @@ function New-Ctl([string]$Type, [int]$X, [int]$Y, [int]$W, [int]$H, [string]$Tex
 
 $form = New-Object Windows.Forms.Form
 $form.Text            = $AppTitle
-$form.ClientSize      = New-Object Drawing.Size(460, 660)
+$form.ClientSize      = New-Object Drawing.Size(460, 400)
 $form.FormBorderStyle = 'FixedSingle'
 $form.MaximizeBox     = $false
 $form.StartPosition   = 'CenterScreen'
@@ -604,42 +628,63 @@ $btnManage = New-Ctl Button 12 90 412 30 'Güvenli Listeyi Yönet'
 foreach ($b in @($btnStd, $btnList, $btnOff)) { $b.UseVisualStyleBackColor = $false; $b.BackColor = $colorOff }
 $grpMode.Controls.AddRange(@($btnStd, $btnList, $btnOff, $btnManage))
 
-# --- Ayarlar ---
-$grpSet = New-Ctl GroupBox 12 232 436 156 'Ayarlar'
+# --- Otomatik bulma ---
+$grpFind = New-Ctl GroupBox 12 232 436 124 'Çalışan Yöntemi Bul'
 $lblIsp = New-Ctl Label 12 28 110 20 'İnternet sağlayıcı:'
 $cmbIsp = New-Ctl ComboBox 130 25 294 24
 $cmbIsp.DropDownStyle = 'DropDownList'
 $cmbIsp.Items.AddRange([object[]]$Isps)
-$lblMethod = New-Ctl Label 12 60 110 20 'Yöntem:'
-$cmbMethod = New-Ctl ComboBox 130 57 294 24
+$btnAuto = New-Ctl Button 12 56 412 34 'Otomatik Bul'
+$btnAuto.Font = $fontBold
+$lblAuto = New-Ctl Label 12 97 412 20
+$lblAuto.AutoEllipsis = $true
+$grpFind.Controls.AddRange(@($lblIsp, $cmbIsp, $btnAuto, $lblAuto))
+
+# --- Gelişmiş (kapalı başlar) ---
+$btnAdv = New-Ctl Button 342 364 106 26 'Gelişmiş ▼'
+$grpSet = New-Ctl GroupBox 12 398 436 124 'Gelişmiş Ayarlar'
+$lblMethod = New-Ctl Label 12 28 110 20 'Yöntem:'
+$cmbMethod = New-Ctl ComboBox 130 25 294 24
 $cmbMethod.DropDownStyle = 'DropDownList'
 foreach ($k in $MethodKeys) { [void]$cmbMethod.Items.Add($Methods[$k].Name) }
-$lblDns = New-Ctl Label 12 92 110 20 'DNS:'
-$cmbDns = New-Ctl ComboBox 130 89 294 24
+$lblDns = New-Ctl Label 12 60 110 20 'DNS:'
+$cmbDns = New-Ctl ComboBox 130 57 294 24
 $cmbDns.DropDownStyle = 'DropDownList'
 foreach ($k in $DnsKeys) { [void]$cmbDns.Items.Add($DnsOptions[$k].Name) }
-$lblDnsWarn = New-Ctl Label 12 120 412 30
+$lblDnsWarn = New-Ctl Label 12 88 412 30
 $lblDnsWarn.ForeColor = [Drawing.Color]::DarkRed
-$grpSet.Controls.AddRange(@($lblIsp, $cmbIsp, $lblMethod, $cmbMethod, $lblDns, $cmbDns, $lblDnsWarn))
+$grpSet.Controls.AddRange(@($lblMethod, $cmbMethod, $lblDns, $cmbDns, $lblDnsWarn))
 
-# --- Strateji testi ---
-$grpTest = New-Ctl GroupBox 12 396 436 224 'Strateji Testi'
+$grpTest = New-Ctl GroupBox 12 530 436 196 'Deneme Sonuçları'
 $lblUrl  = New-Ctl Label 12 29 90 20 'Test adresi:'
-$txtUrl  = New-Ctl TextBox 104 26 196 24
-$btnTest = New-Ctl Button 308 24 116 28 'Testi Başlat'
-$txtLog  = New-Ctl TextBox 12 60 412 152
+$txtUrl  = New-Ctl TextBox 104 26 320 24
+$txtLog  = New-Ctl TextBox 12 56 412 98
 $txtLog.Multiline = $true
 $txtLog.ReadOnly  = $true
 $txtLog.ScrollBars = 'Vertical'
 $txtLog.Font = New-Object Drawing.Font('Consolas', 8.5)
-$grpTest.Controls.AddRange(@($lblUrl, $txtUrl, $btnTest, $txtLog))
+$btnTest = New-Ctl Button 12 160 202 28 'Tüm Yöntemleri Dene'
+$btnCopy = New-Ctl Button 222 160 202 28 'Raporu Kopyala'
+$grpTest.Controls.AddRange(@($lblUrl, $txtUrl, $txtLog, $btnTest, $btnCopy))
 
-$btnShortcut  = New-Ctl Button 12 626 214 26 'Masaüstü kısayolunu yeniden oluştur'
-$btnUninstall = New-Ctl Button 232 626 120 26 'Tamamen Kaldır'
-$lblVer = New-Ctl Label 358 631 90 20 "Mimari: $Arch"
+$btnShortcut  = New-Ctl Button 12 364 196 26 'Masaüstü kısayolu oluştur'
+$btnUninstall = New-Ctl Button 216 364 118 26 'Tamamen Kaldır'
+$lblVer = New-Ctl Label 348 14 100 20 "Mimari: $Arch"
 $lblVer.TextAlign = 'TopRight'
 $lblVer.ForeColor = [Drawing.Color]::Gray
-$form.Controls.AddRange(@($grpMode, $grpSet, $grpTest, $btnShortcut, $btnUninstall, $lblVer))
+$form.Controls.AddRange(@($grpMode, $grpFind, $btnAdv, $grpSet, $grpTest, $btnShortcut, $btnUninstall, $lblVer))
+$lblVer.BringToFront()
+
+function Set-AdvancedVisible([bool]$Visible) {
+    $grpSet.Visible = $Visible
+    $grpTest.Visible = $Visible
+    $btnAdv.Text = if ($Visible) { 'Gelişmiş ▲' } else { 'Gelişmiş ▼' }
+    $form.ClientSize = New-Object Drawing.Size(460, $(if ($Visible) { 736 } else { 400 }))
+    # Küçük ekranlarda açılan bölüm görev çubuğunun altında kalmasın.
+    $area = [Windows.Forms.Screen]::FromControl($form).WorkingArea
+    if ($form.Visible -and $form.Bottom -gt $area.Bottom) { $form.Top = [Math]::Max($area.Top, $area.Bottom - $form.Height) }
+}
+Set-AdvancedVisible $false
 
 # --- Sistem tepsisi ---
 # Panelin simgesinin sağ altına durum rengini gösteren bir nokta çizer.
@@ -733,7 +778,7 @@ $script:IsBusy = $false
 
 function Set-Busy([bool]$Busy) {
     $script:IsBusy = $Busy
-    foreach ($c in @($btnStd, $btnList, $btnOff, $btnManage, $cmbIsp, $cmbMethod, $cmbDns, $btnTest, $txtUrl, $btnShortcut, $btnUninstall)) {
+    foreach ($c in @($btnStd, $btnList, $btnOff, $btnManage, $cmbIsp, $cmbMethod, $cmbDns, $btnAuto, $btnAdv, $btnTest, $btnCopy, $txtUrl, $btnShortcut, $btnUninstall)) {
         $c.Enabled = -not $Busy
     }
     $form.UseWaitCursor = $Busy
@@ -745,6 +790,10 @@ function Set-Busy([bool]$Busy) {
 function Show-Error([string]$Text) {
     if (-not $form.Visible) { Show-Panel }
     [void][Windows.Forms.MessageBox]::Show($form, $Text, $AppTitle, 'OK', 'Error')
+}
+
+function Show-Info([string]$Text) {
+    [void][Windows.Forms.MessageBox]::Show($form, $Text, $AppTitle, 'OK', 'Information')
 }
 
 function Update-ListButton {
@@ -818,6 +867,7 @@ function Update-MethodUi {
         $lblDnsWarn.Text = 'Bu yöntem DNS yönlendirmesi yapmaz: DNS olarak Cloudflare veya Google (şifreli) seçin ya da Windows ağ ayarlarından DNS''i değiştirin.'
     }
     $txtUrl.Text = $Settings.TestUrl
+    $lblAuto.Text = "Seçili yöntem: $($Methods[$key].Name)"
     $script:Loading = $false
 }
 
@@ -921,120 +971,278 @@ function Show-ListEditor {
     $dlg.Dispose()
 }
 
-function Start-StrategyTest {
-    $url = $txtUrl.Text.Trim()
-    if (-not $url) { return }
-    if ($url -match '^http://') {
-        # Sağlayıcıların engel sayfası HTTP 200 döndüğü için http:// testi yanıltıcı olur.
-        Show-Error 'Lütfen https:// ile başlayan bir adres kullanın (http:// sonuçları yanıltıcıdır).'
+# ---------------------------------------------------------------------------
+# Otomatik yöntem bulma
+# ---------------------------------------------------------------------------
+# curl.exe'yi verilen her parametre dizisi için aynı anda çalıştırır, sonuçları aynı sırayla döndürür.
+function Invoke-CurlMany([string[]]$ArgList) {
+    $procs = @(foreach ($a in $ArgList) {
+        $psi = New-Object Diagnostics.ProcessStartInfo($CurlPath, $a)
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardOutput = $true
+        [Diagnostics.Process]::Start($psi)
+    })
+    while (@($procs | Where-Object { -not $_.HasExited }).Count) {
+        [Windows.Forms.Application]::DoEvents()
+        Start-Sleep -Milliseconds 30
+    }
+    foreach ($p in $procs) {
+        [pscustomobject]@{ Ok = ($p.ExitCode -eq 0); Out = $p.StandardOutput.ReadToEnd() }
+        $p.Dispose()
+    }
+}
+
+# Adresleri şifreli DNS ile çözer; böylece DNS engeli yöntem sonuçlarını etkilemez. Çözülemeyenler sonuçta yer almaz.
+function Resolve-TestHosts([string[]]$Hosts) {
+    $ips = @{}
+    foreach ($server in 'https://1.1.1.1/dns-query', 'https://8.8.8.8/resolve', 'https://9.9.9.9:5053/dns-query') {
+        $left = @($Hosts | Where-Object { -not $ips.ContainsKey($_) })
+        if (-not $left.Count) { break }
+        $res = @(Invoke-CurlMany @($left | ForEach-Object { "-s -m 6 -H `"accept: application/dns-json`" `"${server}?name=$_&type=A`"" }))
+        for ($i = 0; $i -lt $left.Count; $i++) {
+            if (-not $res[$i].Ok) { continue }
+            try { $a = @(($res[$i].Out | ConvertFrom-Json).Answer | Where-Object { $_.type -eq 1 }) } catch { continue }
+            if ($a.Count) { $ips[$left[$i]] = [string]$a[0].data }
+        }
+    }
+    return $ips
+}
+
+# Her adrese TLS bağlantısı kurmayı iki kez dener; adres başına başarılı deneme sayısını döndürür.
+# $StopIfAllFail içindeki adreslerin hiçbiri ilk turda açılmazsa ikinci tur atlanır.
+function Measure-Hosts([hashtable]$Ips, [string[]]$StopIfAllFail = @()) {
+    $hosts = @($Ips.Keys)
+    $score = @{}
+    foreach ($h in $hosts) { $score[$h] = 0 }
+    for ($round = 0; $round -lt 2; $round++) {
+        $res = @(Invoke-CurlMany @($hosts | ForEach-Object {
+            "-s -o NUL -I --http1.1 -m 6 --resolve ${_}:443:$($Ips[$_]) -w %{http_code} https://$_/"
+        }))
+        for ($i = 0; $i -lt $hosts.Count; $i++) {
+            if ($res[$i].Ok -and $res[$i].Out -match '^[1-5]\d\d$') { $score[$hosts[$i]]++ }
+        }
+        if ($StopIfAllFail.Count -and -not @($StopIfAllFail | Where-Object { $score[$_] }).Count) { break }
+    }
+    return $score
+}
+
+# Denenecek yöntemler: önce sade olanlar. Seçili DNS ile aynı parametrelere denk gelenler bir kez denenir.
+function Get-TestOrder([switch]$All) {
+    $keys = @($AutoOrder | Where-Object { $Methods.Contains($_) })
+    if ($All) { $keys += @($MethodKeys | Where-Object { $keys -notcontains $_ }) }
+    $seen = @{}
+    foreach ($k in $keys) {
+        $a = Get-MethodArgs $k
+        if (-not $seen.ContainsKey($a)) { $seen[$a] = $true; $k }
+    }
+}
+
+# Yöntem sonucu: engelli adreslerin kaçı açıldı, normal sitelerden hangileri bozuldu.
+function Get-MethodResult([string]$Key, [hashtable]$Score, [string[]]$Blocked, [string[]]$Controls) {
+    $opened = @($Blocked  | Where-Object { $Score[$_] -eq 2 })
+    return [pscustomobject]@{
+        Key    = $Key
+        Opened = $opened.Count
+        Closed = @($Blocked  | Where-Object { $Score[$_] -lt 2 })
+        Broken = @($Controls | Where-Object { $Score[$_] -eq 0 })
+        Good   = ($opened.Count -eq $Blocked.Count)
+    }
+}
+
+# En iyi sonuç: normal siteleri bozmayanlar arasında en çok engelli adresi açan (eşitse önce denenen). Yoksa $null.
+function Select-BestResult([object[]]$Results) {
+    $best = $null
+    foreach ($r in $Results) {
+        if ($r.Broken.Count -or -not $r.Opened) { continue }
+        if (-not $best -or $r.Opened -gt $best.Opened) { $best = $r }
+    }
+    return $best
+}
+
+function Set-Progress([string]$Text) {
+    $lblAuto.Text = $Text
+    [Windows.Forms.Application]::DoEvents()
+}
+
+# Çalışan yöntemi bulur ve kaydeder. Normalde uygun ilk yöntemde durur; -All verilirse hepsini dener.
+function Start-AutoFind([switch]$All) {
+    if (-not (Test-Path -LiteralPath $ExePath)) { Show-Error "goodbyedpi.exe bulunamadı:`n$ExePath"; return }
+    if (-not (Test-Path -LiteralPath $CurlPath)) { Show-Error 'Bu özellik için Windows 10 (1803) veya daha yenisi gerekir. Yöntemi Gelişmiş bölümünden elle seçebilirsiniz.'; return }
+
+    $custom = $null
+    if ($txtUrl.Text.Trim()) {
+        $custom = ConvertTo-HostName $txtUrl.Text
+        if (-not $custom) { Show-Error 'Gelişmiş bölümündeki test adresi geçersiz. Örnek: discord.com'; return }
+    }
+    if (Get-Process -Name RemotePlay -ErrorAction SilentlyContinue) {
+        Show-Error 'PS Remote Play açık. Deneme sırasında çökeceği için önce onu kapatın.'
         return
     }
-    if ($url -notmatch '^https://') { $url = 'https://' + $url }
-    try { [void][Uri]$url } catch { Show-Error 'Test adresi geçersiz.'; return }
-    if (-not (Test-Path -LiteralPath $ExePath)) { Show-Error "goodbyedpi.exe bulunamadı:`n$ExePath"; return }
+    if (Get-Process -Name winws, winws2 -ErrorAction SilentlyContinue) {
+        Show-Error 'Zapret (winws) çalışıyor. Sonuçlar yanıltıcı olacağı için önce onu kapatın.'
+        return
+    }
 
+    $order = @(Get-TestOrder -All:$All)
     $r = [Windows.Forms.MessageBox]::Show($form,
-        "Test sırasında GoodbyeDPI servisi geçici olarak durdurulacak ve $($MethodKeys.Count) yöntem sırayla denenecek (en fazla ~1-2 dakika).`n" +
-        "Açık olan diğer goodbyedpi.exe pencereleri de kapatılacak. Test bitince önceki durum geri yüklenir.`n`nDevam edilsin mi?",
+        $(if ($All) { "$($order.Count) yöntemin hepsi sırayla denenecek (en fazla 3-4 dakika).`n" }
+          else      { "Bağlantınızda çalışan yöntem aranacak. Çoğu zaman 1 dakikadan kısa sürer, en fazla 3-4 dakika.`n" }) +
+        "Bu sırada engelli siteler açılmayabilir; açık olan diğer goodbyedpi.exe pencereleri kapatılır.`n`nDevam edilsin mi?",
         $AppTitle, 'YesNo', 'Question')
     if ($r -ne 'Yes') { return }
 
-    $Settings.TestUrl = $url
-    Save-Settings
+    if ($custom) { $Settings.TestUrl = "https://$custom"; Save-Settings }
     Set-Busy $true
     $txtLog.Clear()
-    $results = New-Object Collections.Generic.List[object]
+    $script:ReportCustomHost = if ($custom -and $TestBlocked -notcontains $custom) { $custom } else { $null }
     $st = Get-ServiceState
-    $wasRunning = $st.Exists -and $st.Running
-    $dohApplied = $false
+    $wasRunning = [bool]($st.Exists -and $st.Running)
+    $stopped = $false
+    $results = New-Object Collections.Generic.List[object]
+    $best = $null
+    $blocked = @()
+    $fail = ''
     try {
+        Set-Progress 'Hazırlanıyor...'
+        $candidates = @(@($custom) + $TestBlocked | Where-Object { $_ } | Select-Object -Unique)
+        $ips = Resolve-TestHosts @(@($candidates + $TestControls) | Select-Object -Unique)
+        if (-not $ips.Count) { throw 'Adresler çözülemedi. İnternet bağlantınızı kontrol edin.' }
+
+        $stopped = $true
         if ($wasRunning) {
-            Write-Log 'Servis durduruluyor...'
             & sc.exe stop $ServiceName | Out-Null
-            Wait-WithUi 2000
-        }
-        # Şifreli DNS seçiliyse ve henüz uygulanmamışsa test süresince uygula.
-        if ($DnsOptions[(Get-DnsKey)].Doh -and -not $Settings.DnsBackup) {
-            Write-Log 'Şifreli DNS test için uygulanıyor...'
-            Enable-DohDns (Get-DnsKey)
-            $dohApplied = $true
+            if (-not (Wait-ServiceStopped)) { throw 'Servis durdurulamadı. Biraz bekleyip tekrar deneyin.' }
         }
         Get-Process -Name goodbyedpi -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Wait-WithUi 800
 
-        Write-Log "Test adresi: $url"
-        Write-Log 'Önce DPI atlatma OLMADAN deneniyor...'
-        $base = Test-Url $url
-        Write-Log ('  Atlatmasız: ' + $(if ($base.Ok) { "AÇILDI ($($base.Ms) ms)" } else { "açılmadı ($($base.Info))" }))
-        if ($base.Ok) {
-            Write-Log ''
-            Write-Log 'Bu adres atlatma olmadan da açılıyor; test anlamlı sonuç vermez.'
-            Write-Log 'Engelli bir adres yazıp tekrar deneyin.'
-            return
-        }
+        Set-Progress 'Engelli adresler belirleniyor...'
+        $base = Measure-Hosts $ips
+        # Yöntemler yalnızca korumasız açılmayan adreslerle ayırt edilebilir.
+        $blocked  = @($candidates   | Where-Object { $ips.ContainsKey($_) -and $base[$_] -eq 0 })
+        $controls = @($TestControls | Where-Object { $ips.ContainsKey($_) -and $base[$_] -eq 2 })
+        Write-Log "Korumasız: $($blocked.Count) adres engelli, $($controls.Count) normal site açık."
+        if ($blocked.Count) { Write-Log ('  engelli: ' + ($blocked -join ', ')) }
+        if (-not $controls.Count) { throw 'Normal siteler de açılmıyor. İnternet bağlantınızı kontrol edin.' }
 
-        $first = $true
-        foreach ($k in $MethodKeys) {
-            $m = $Methods[$k]
-            Write-Log ("Deneniyor: " + $m.Name)
-            $p = Start-Process -FilePath $ExePath -ArgumentList (Get-MethodArgs $k) -WorkingDirectory (Split-Path $ExePath) `
-                    -WindowStyle Hidden -PassThru
-            # İlk denemede WinDivert sürücüsü yükleneceği için daha uzun bekle.
-            Wait-WithUi $(if ($first) { 3500 } else { 1500 })
-            $first = $false
-            if ($p.HasExited) {
-                Write-Log '  goodbyedpi başlatılamadı (antivirüs/sürücü sorunu olabilir).'
-                continue
+        if ($blocked.Count) {
+            $n = 0
+            foreach ($k in $order) {
+                $n++
+                Set-Progress "Deneniyor ($n/$($order.Count)): $($Methods[$k].Name)"
+                $p = Start-Process -FilePath $ExePath -ArgumentList (Get-MethodArgs $k) -WorkingDirectory (Split-Path $ExePath) `
+                        -WindowStyle Hidden -PassThru
+                # İlk denemede WinDivert sürücüsü yükleneceği için daha uzun bekle.
+                Wait-WithUi $(if ($n -eq 1) { 3500 } else { 1500 })
+                if ($p.HasExited) {
+                    Write-Log "$($Methods[$k].Name): başlatılamadı"
+                    continue
+                }
+                $score = Measure-Hosts $ips $blocked
+                $died = $p.HasExited
+                if (-not $died) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; [void]$p.WaitForExit(3000) }
+                Wait-WithUi 300
+                if ($died) { Write-Log "$($Methods[$k].Name): deneme sırasında kapandı"; continue }
+
+                $res = Get-MethodResult $k $score $blocked $controls
+                $results.Add($res)
+                Write-Log ("$($Methods[$k].Name): $($res.Opened)/$($blocked.Count) engelli adres açıldı" +
+                    $(if ($res.Broken.Count) { '; BOZULAN: ' + ($res.Broken -join ', ') }))
+                if ($res.Opened -and $res.Closed.Count) { Write-Log ('  açılmayan: ' + ($res.Closed -join ', ')) }
+                if (-not $All -and $res.Good -and -not $res.Broken.Count) { break }
             }
-            $t = Test-Url $url
-            try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch { }
-            [void]$p.WaitForExit(3000)
-            Wait-WithUi 300
-            $note = if (-not $m.Dns -and -not $DnsOptions[(Get-DnsKey)].Doh) { ' [DNS yönlendirmesi yok]' } else { '' }
-            if ($t.Ok) {
-                Write-Log ("  ÇALIŞIYOR - $($t.Ms) ms ($($t.Info))$note")
-                $results.Add([pscustomobject]@{ Key = $k; Ms = $t.Ms })
-            } else {
-                Write-Log ("  başarısız - $($t.Info)$note")
-            }
+            $best = Select-BestResult $results.ToArray()
         }
     } catch {
-        Write-Log ('HATA: ' + $_.Exception.Message)
+        $fail = $_.Exception.Message
+        Write-Log "HATA: $fail"
     } finally {
         Get-Process -Name goodbyedpi -ErrorAction SilentlyContinue |
             Where-Object { $_.Path -eq $ExePath } | Stop-Process -Force -ErrorAction SilentlyContinue
-        if ($dohApplied) {
-            Write-Log 'Önceki DNS ayarları geri yükleniyor...'
-            try { Restore-SystemDns } catch { Write-Log ('DNS geri yüklenemedi: ' + $_.Exception.Message) }
-        }
-        if ($wasRunning) {
-            Write-Log 'Servis yeniden başlatılıyor...'
-            & sc.exe start $ServiceName | Out-Null
-            Wait-WithUi 1000
-        } else {
-            # Test öncesinde kapalıydı; testin yüklediği WinDivert sürücüsünü de geride bırakma.
-            Stop-WinDivertDriver
+        if ($stopped) {
+            if ($wasRunning) {
+                & sc.exe start $ServiceName | Out-Null
+                Wait-WithUi 1000
+            } else {
+                # Önceden kapalıydı; denemenin yüklediği WinDivert sürücüsünü de geride bırakma.
+                Stop-WinDivertDriver
+            }
         }
         Set-Busy $false
         Update-Status
+        Update-MethodUi
     }
 
-    if ($results.Count -eq 0) {
-        if (-not $base.Ok) { Write-Log ''; Write-Log 'Hiçbir yöntem çalışmadı.' }
+    if ($fail) { Show-Error $fail; return }
+    if (-not $blocked.Count) {
+        Show-Info 'Denenen adreslerin hepsi koruma olmadan da açılıyor; bu bağlantıda yöntem aramaya gerek yok.'
         return
     }
-    $best = $results | Sort-Object Ms | Select-Object -First 1
-    Write-Log ''
-    Write-Log ("En hızlı çalışan yöntem: " + $Methods[$best.Key].Name)
-    $r = [Windows.Forms.MessageBox]::Show($form,
-        "Çalışan yöntem sayısı: $($results.Count)`nEn hızlısı: $($Methods[$best.Key].Name)`n`n" +
-        "Bu yöntem '$($Settings.Isp)' için seçilsin mi?",
-        $AppTitle, 'YesNo', 'Question')
-    if ($r -eq 'Yes') {
-        $Settings.Methods[$Settings.Isp] = $best.Key
-        Save-Settings
-        Update-MethodUi
-        Invoke-ReapplyIfActive
+    if (-not $best) {
+        Write-Log 'Uygun yöntem bulunamadı.'
+        Show-Error ("Bu bağlantıda çalışan bir yöntem bulunamadı; ayarlarınız değiştirilmedi.`n`n" +
+            'Gelişmiş bölümündeki "Raporu Kopyala" ile sonucu GitHub sayfamızda paylaşırsanız sağlayıcınız için yöntem ekleyebiliriz.')
+        return
     }
+
+    Write-Log "Seçilen: $($Methods[$best.Key].Name)"
+    $Settings.Methods[$Settings.Isp] = $best.Key
+    Save-Settings
+    Update-MethodUi
+    $note = if ($best.Closed.Count) { "`n`nŞu adresler yine de açılmadı: " + ($best.Closed -join ', ') } else { '' }
+
+    if ($st.Running -and $st.Ours) {
+        $mode = $st.Mode
+    } else {
+        $r = [Windows.Forms.MessageBox]::Show($form,
+            "Çalışan yöntem bulundu ve kaydedildi: $($Methods[$best.Key].Name)$note`n`nStandart mod şimdi açılsın mı?",
+            $AppTitle, 'YesNo', 'Question')
+        if ($r -ne 'Yes') { return }
+        $mode = 'standart'
+    }
+    Set-Mode $mode
+    if ($script:ActiveMode -ne $mode) { return }   # Set-Mode hatayı zaten gösterdi
+
+    # Son denetim: yöntem çalışıyor, seçili DNS de adresi doğru çözüyor mu? (Güvenli Liste'de olmayan adres denetlenmez.)
+    $check = @($blocked | Where-Object { $best.Closed -notcontains $_ -and ($mode -ne 'liste' -or (Test-InList $_)) })[0]
+    if ($check) {
+        Set-Busy $true
+        Set-Progress 'Son denetim yapılıyor...'
+        $t = Test-Url "https://$check"
+        if (-not $t.Ok) { $t = Test-Url "https://$check" }
+        Set-Busy $false
+        Update-Status
+        Update-MethodUi
+        if (-not $t.Ok) {
+            Write-Log "Son denetim: $check açılmadı ($($t.Info))"
+            Show-Error ("Yöntem bulundu ama $check seçili DNS ile açılmadı.`n" +
+                'Gelişmiş bölümünden başka bir DNS seçip yeniden deneyin.')
+            return
+        }
+        Write-Log "Son denetim: $check açıldı ($($t.Ms) ms)"
+    }
+    Show-Info "Hazır. Çalışan yöntem: $($Methods[$best.Key].Name)$note"
+}
+
+function Test-InList([string]$HostName) {
+    foreach ($h in Get-ListHosts) {
+        if ($HostName -eq $h -or $HostName.EndsWith(".$h")) { return $true }
+    }
+    return $false
+}
+
+# Paylaşılabilir rapor: IP adresi, bilgisayar adı veya elle yazılan test adresi içermez.
+function Get-ReportText {
+    $log = $txtLog.Text.Trim()
+    if ($script:ReportCustomHost) { $log = $log.Replace($script:ReportCustomHost, '(özel adres)') }
+    return @(
+        'GoodbyeDPI Türkiye QOL - yöntem raporu'
+        "Sağlayıcı: $($Settings.Isp)"
+        "Tarih: $(Get-Date -Format 'yyyy-MM-dd')   Windows: $([Environment]::OSVersion.Version.Build)   Yeni motor: $(if ($HasSeqovl) { 'evet' } else { 'hayır' })"
+        ''
+        $log
+    ) -join "`r`n"
 }
 
 # --- Olaylar ---
@@ -1043,7 +1251,16 @@ $btnList.add_Click({ Set-Mode 'liste' })
 $btnOff.add_Click({  Set-Mode 'kapali' })
 $btnUninstall.add_Click({ Set-Mode 'kaldir' })
 $btnManage.add_Click({ Show-ListEditor })
-$btnTest.add_Click({ Start-StrategyTest })
+$btnAuto.add_Click({ Start-AutoFind })
+$btnTest.add_Click({ Start-AutoFind -All })
+$btnAdv.add_Click({ Set-AdvancedVisible (-not $grpSet.Visible) })
+$btnCopy.add_Click({
+    if (-not $txtLog.Text.Trim()) { Show-Info 'Henüz sonuç yok. Önce "Otomatik Bul" veya "Tüm Yöntemleri Dene" düğmesine basın.'; return }
+    try {
+        [Windows.Forms.Clipboard]::SetText((Get-ReportText))
+        Show-Info 'Rapor kopyalandı. IP adresiniz veya kişisel bilginiz rapora yazılmaz.'
+    } catch { Show-Error 'Rapor kopyalanamadı, yeniden deneyin.' }
+})
 
 $cmbIsp.add_SelectedIndexChanged({
     if ($script:Loading) { return }
