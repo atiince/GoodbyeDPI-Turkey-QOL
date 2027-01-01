@@ -13,13 +13,17 @@ texts are in the "licenses" folder.
    Kaynak   : https://github.com/atiince/GoodbyeDPI-Turkey-QOL
 
 
-2) GoodbyeDPI (Türkiye sürümü 0.2.3rc3)
+2) GoodbyeDPI (Türkiye sürümü 0.2.3rc3, bu projede değiştirildi)
    Dosyalar : x86/goodbyedpi.exe, x86_64/goodbyedpi.exe
    Lisans   : Apache License 2.0 (licenses/LICENSE-goodbyedpi.txt)
-   Durum    : Orijinal sürüm dosyaları, değiştirilmeden dağıtılır.
-              Distributed unmodified from the original release.
-   Kaynak   : https://github.com/cagritaskn/GoodbyeDPI-Turkey/tree/release-0.2.3rc3-turkey
-              https://github.com/atiince/GoodbyeDPI-Turkey-QOL (src klasörü)
+   Durum    : Değiştirildi: yeni bölme yöntemleri (--seqovl, --seqovl-same,
+              --frag-mid-sni) ve iki pakete taşan TLS mesajlarında
+              --blacklist desteği eklendi.
+              Modified: new splitting methods and --blacklist support for
+              TLS messages which span several packets.
+   Kaynak   : https://github.com/atiince/GoodbyeDPI-Turkey-QOL (src klasörü)
+   Türetildiği sürüm / Based on:
+              https://github.com/cagritaskn/GoodbyeDPI-Turkey/tree/release-0.2.3rc3-turkey
    Orijinal : https://github.com/ValdikSS/GoodbyeDPI
 
    goodbyedpi.exe şu kütüphaneleri içerir / includes:

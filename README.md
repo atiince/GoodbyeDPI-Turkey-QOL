@@ -160,7 +160,7 @@ Bu depo [cagritaskn/GoodbyeDPI-Turkey](https://github.com/cagritaskn/GoodbyeDPI-
 - `windows/panel.png`: bu sayfadaki ekran görüntüsü
 
 **Bu fork'ta değiştirilen dosyalar:**
-- `src/goodbyedpi.c`: `--seqovl`, `--seqovl-same` ve `--frag-mid-sni` seçenekleri eklendi, `--blacklist` site adı ikinci pakette olsa da siteyi tanıyor (henüz yayınlanan sürümde yok)
+- `src/goodbyedpi.c`: `--seqovl`, `--seqovl-same` ve `--frag-mid-sni` seçenekleri eklendi, `--blacklist` site adı ikinci pakette olsa da siteyi tanıyor (v0.2.3rc3-qol4 ve sonrası)
 - `README.md`: bu "QOL" bölümü ve en baştaki fork notu eklendi; orijinal metin aşağıda değiştirilmeden duruyor
 - `.gitignore`: sürüm dosyalarının ve kişisel panel ayarlarının depoya girmemesi için satırlar eklendi
 - `.editorconfig`: `.ps1` ve `.cmd` dosyaları için karakter kodlaması ve satır sonu ayarları eklendi
@@ -171,7 +171,7 @@ Değişikliklerin tamamı depo geçmişinde (commit'lerde) görülebilir. Goodby
 
 | Bileşen | Lisans | Not |
 |---|---|---|
-| GoodbyeDPI (`goodbyedpi.exe`) | Apache License 2.0 | Orijinal 0.2.3rc3 sürümündeki dosya, değiştirilmeden |
+| GoodbyeDPI (`goodbyedpi.exe`) | Apache License 2.0 | 0.2.3rc3 temel alındı, yukarıdaki değişikliklerle bu depodaki `src/` klasöründen derlendi |
 | WinDivert 2.2.0 (`WinDivert.dll`, `WinDivert32.sys`, `WinDivert64.sys`) | GNU LGPL v3 | Değiştirilmeden dağıtılır. Kaynak kodu: [basil00/WinDivert v2.2.0](https://github.com/basil00/WinDivert/tree/v2.2.0) |
 | uthash, getline | BSD | `goodbyedpi.exe` içinde |
 
