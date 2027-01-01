@@ -29,6 +29,7 @@ $Root         = Split-Path -Parent $ScriptPath
 $ServiceName  = 'GoodbyeDPI'
 $SettingsPath = Join-Path $Root 'ayarlar.json'
 $ListPath     = Join-Path $Root 'guvenli_liste.txt'
+$LogPath      = Join-Path $Root 'panel-gunluk.txt'
 $Arch         = if ([Environment]::Is64BitOperatingSystem) { 'x86_64' } else { 'x86' }
 $ExePath      = Join-Path $Root "$Arch\goodbyedpi.exe"
 $AppTitle     = 'GoodbyeDPI Türkiye Paneli'
@@ -684,6 +685,21 @@ $trayIcon.ContextMenuStrip = $trayMenu
 $script:ActiveMode = ''
 $script:Quitting   = $false
 
+# Panelin açılma, gizlenme, kapanma ve hata kayıtları (panelin neden kapandığını anlamak için).
+function Write-PanelLog([string]$Text) {
+    try {
+        if ((Test-Path -LiteralPath $LogPath) -and (Get-Item -LiteralPath $LogPath).Length -gt 100KB) { Remove-Item -LiteralPath $LogPath }
+        Add-Content -LiteralPath $LogPath -Encoding UTF8 -Value ('{0:yyyy-MM-dd HH:mm:ss} [{1}] {2}' -f (Get-Date), $PID, $Text)
+    } catch { }
+}
+
+# Beklenmeyen bir hatada .NET'in "Çık" düğmeli penceresi yerine hatayı kaydet ve göster; panel tepside kalsın.
+[Windows.Forms.Application]::add_ThreadException({
+    param($sender, $e)
+    Write-PanelLog "HATA: $($e.Exception)"
+    [void][Windows.Forms.MessageBox]::Show("Beklenmeyen bir hata oluştu:`n$($e.Exception.Message)`n`nAyrıntı: $LogPath", $AppTitle, 'OK', 'Error')
+})
+
 function Show-Panel {
     $form.Show()
     if ($form.WindowState -eq 'Minimized') { $form.WindowState = 'Normal' }
@@ -1069,8 +1085,12 @@ $btnShortcut.add_Click({
 $form.add_FormClosing({
     param($sender, $e)
     if ($script:IsBusy) { $e.Cancel = $true; return }
-    # X düğmesi paneli kapatmaz, sistem tepsisine gizler. Windows kapanırken engel olunmaz.
-    if (-not $script:Quitting -and $e.CloseReason -eq 'UserClosing') {
+    # Pencere kapatılınca panel kapanmaz, sistem tepsisine gizlenir. Dışarıdan gelen kapatma isteği (WM_CLOSE)
+    # 'TaskManagerClosing' olarak gelir; o da gizlemeli, yoksa pencere yok edilir ve bir daha açılamaz.
+    # Yalnızca Windows kapanırken veya panelden çıkılırken engel olunmaz.
+    $quit = $script:Quitting -or $e.CloseReason -in @('WindowsShutDown', 'ApplicationExitCall')
+    Write-PanelLog ("Pencere kapatma isteği ($($e.CloseReason)): " + $(if ($quit) { 'kapanıyor' } else { 'tepsiye gizlendi' }))
+    if (-not $quit) {
         $e.Cancel = $true
         $form.Hide()
         if (-not $Settings.TrayHintShown) {
@@ -1092,6 +1112,7 @@ $miAuto.add_Click({
 })
 $miExit.add_Click({
     if ($script:IsBusy) { return }
+    Write-PanelLog 'Menüden "Panelden Çık" seçildi.'
     $script:Quitting = $true
     $trayIcon.Visible = $false
     [Windows.Forms.Application]::ExitThread()
@@ -1143,10 +1164,15 @@ Update-Status
 $trayIcon.Visible = $true
 $showTimer.Start()
 $statusTimer.Start()
+Write-PanelLog ('Panel açıldı' + $(if ($Tray) { ' (tepside).' } else { '.' }))
 try {
     if (-not $Tray) { $form.Show(); $form.Activate() }
     [Windows.Forms.Application]::Run()
+} catch {
+    Write-PanelLog "HATA: $($_.Exception)"
+    throw
 } finally {
+    Write-PanelLog 'Panel kapandı.'
     $showTimer.Stop()
     $statusTimer.Stop()
     $trayIcon.Visible = $false

@@ -7,6 +7,7 @@ windows/x86_64/
 windows/licenses/
 windows/ayarlar.json
 windows/guvenli_liste.txt
+windows/panel-gunluk.txt
 
 # macOS build outputs
 macos/bin/
